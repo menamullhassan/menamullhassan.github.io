@@ -465,6 +465,8 @@ var CM = (function () {
     var head = rows[0], body = rows.slice(1);
     // a header row is one whose value cells are not all numbers
     var headIsData = head.slice(1).length && head.slice(1).every(function (c) { var v = num(c); return v != null && !isNaN(v); });
+    // years such as 2019, 2020 across the top are column names, not data
+    if (headIsData && body.length && isNaN(num(head[0]) == null ? NaN : num(head[0])) && head.slice(1).every(function (c) { return /^\s*(1[5-9]|2[01])\d\d\s*$/.test(c); })) headIsData = false;
     if (headIsData) { body = rows; head = rows[0].map(function (_, i) { return i ? 'Value ' + i : 'Label'; }); }
     var pct = /%/.test(lines.slice(1).join(' '));
     var money = (String(lines.slice(1).join(' ')).match(/[$€£¥৳₹]/) || [])[0] || '';
@@ -540,6 +542,15 @@ var CM = (function () {
   };
   function colorsFor(pal, dark, n) {
     var P = PALS[pal] || PALS.bright, L = dark ? P.dark : P.light, out = [];
+    if (!P.rest && n > L.length && pal !== 'bright' && PALS[pal]) {
+      // one-hue palettes: spread n shades between the darkest and lightest instead of repeating
+      var h2 = function (c) { return [1, 3, 5].map(function (p) { return parseInt(c.substr(p, 2), 16); }); };
+      for (var i2 = 0; i2 < n; i2++) {
+        var t2 = i2 / (n - 1) * (L.length - 1), a2 = Math.floor(t2), b2 = Math.min(L.length - 1, a2 + 1), f2 = t2 - a2, A2 = h2(L[a2]), B2 = h2(L[b2]);
+        out.push('#' + A2.map(function (v, q) { return ('0' + Math.round(v + (B2[q] - v) * f2).toString(16)).slice(-2); }).join(''));
+      }
+      return out;
+    }
     for (var i = 0; i < n; i++) out.push(P.rest ? (i ? L[1] : L[0]) : L[i % L.length]);
     return out;
   }
@@ -557,14 +568,14 @@ var CM = (function () {
     area:     { goal: 'time', name: 'Stacked area', need: 1, max: 8, pos: true },
     column:   { goal: 'time', name: 'Column', need: 1, max: 1 },
     stackcol: { goal: 'time', name: 'Stacked column', need: 1, max: 8, pos: true },
-    groupcol: { goal: 'time', name: 'Grouped column', need: 2, max: 4 },
+    groupcol: { goal: 'time', name: 'Grouped column', need: 2, max: 8 },
     slope:    { goal: 'time', name: 'Slope', need: 2, max: 2 },
     donut:    { goal: 'share', name: 'Donut', need: 1, max: 1, pos: true },
     pie:      { goal: 'share', name: 'Pie', need: 1, max: 1, pos: true },
     waffle:   { goal: 'share', name: 'Waffle', need: 1, max: 1, pos: true },
     bar100:   { goal: 'share', name: '100% stacked bar', need: 2, max: 8, pos: true },
     bar:      { goal: 'amount', name: 'Bar', need: 1, max: 1 },
-    groupbar: { goal: 'amount', name: 'Grouped bar', need: 2, max: 4 },
+    groupbar: { goal: 'amount', name: 'Grouped bar', need: 2, max: 8 },
     stackbar: { goal: 'amount', name: 'Stacked bar', need: 2, max: 8, pos: true },
     dot:      { goal: 'amount', name: 'Dot plot', need: 2, max: 6 },
     arrow:    { goal: 'amount', name: 'Arrow plot', need: 2, max: 2 },
@@ -687,6 +698,38 @@ var CM = (function () {
         text(x, A.y1 + lab * 1.5, labels[i], lab, { anchor: anchor, fill: muted });
       });
     }
+    // category labels under columns: keep every label, wrapping, shrinking or angling them to fit
+    function catPlan(n) {
+      var avail = (P.w - 52 * k) / Math.max(1, n) - 6 * k;
+      var widest = function (sz) { return Math.max.apply(null, labels.map(function (l) { return tw(l, sz); })); };
+      if (widest(lab) <= avail) return { mode: 'flat', size: lab, xh: lab * 2.2 };
+      var wrap = function (l, sz) {
+        var ws = String(l).split(/\s+/), a = '', b = '';
+        for (var q = 0; q < ws.length; q++) { var t = a ? a + ' ' + ws[q] : ws[q]; if (!b && tw(t, sz) <= avail) a = t; else b = b ? b + ' ' + ws[q] : ws[q]; }
+        return tw(a, sz) <= avail && tw(b, sz) <= avail ? [a, b] : null;
+      };
+      var sizes = [lab, lab * 0.88];
+      for (var z = 0; z < sizes.length; z++) {
+        if (widest(sizes[z]) <= avail) return { mode: 'flat', size: sizes[z], xh: lab * 2.2 };
+        var ls = labels.map(function (l) { return wrap(l, sizes[z]); });
+        if (ls.every(Boolean)) return { mode: 'wrap', size: sizes[z], lines: ls, xh: lab * 3.4 };
+      }
+      var sz = lab * 0.88, maxW = Math.min(widest(sz), P.h * 0.32 / 0.64);
+      return { mode: 'tilt', size: sz, maxW: maxW, xh: maxW * 0.64 + lab * 1.9 };
+    }
+    function catLabels(xs, A, pl) {
+      xs.forEach(function (x, i) {
+        var l = String(labels[i]);
+        if (pl.mode === 'flat') text(x, A.y1 + lab * 1.5, l, pl.size, { anchor: 'middle', fill: muted });
+        else if (pl.mode === 'wrap') { text(x, A.y1 + lab * 1.5, pl.lines[i][0], pl.size, { anchor: 'middle', fill: muted }); if (pl.lines[i][1]) text(x, A.y1 + lab * 1.5 + pl.size * 1.2, pl.lines[i][1], pl.size, { anchor: 'middle', fill: muted }); }
+        else {
+          var room = Math.min(pl.maxW, (x - 6 * k) / 0.766);
+          while (l.length > 1 && tw(l, pl.size) > room) l = l.slice(0, -2) + '…';
+          var y = A.y1 + lab * 1.1;
+          out.push('<text x="' + f1(x) + '" y="' + f1(y) + '" font-size="' + f1(pl.size) + '" text-anchor="end" dominant-baseline="central" fill="' + muted + '" transform="rotate(-40 ' + f1(x) + ' ' + f1(y) + ')">' + esc(l) + '</text>');
+        }
+      });
+    }
     function extent(arrs) { var lo = Infinity, hi = -Infinity; arrs.forEach(function (a) { a.forEach(function (v) { if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); }); return lo === Infinity ? [0, 1] : [lo, hi]; }
 
     var n = labels.length, i, j;
@@ -778,10 +821,10 @@ var CM = (function () {
       var lo3, hi3, tot;
       if (o.type === 'stackcol') { tot = labels.map(function (_, t) { return S.reduce(function (a, s) { return a + (s.vals[t] || 0); }, 0); }); lo3 = 0; hi3 = Math.max.apply(null, tot); }
       else { var e3 = extent(S.map(function (s) { return s.vals; })); lo3 = Math.min(0, e3[0]); hi3 = Math.max(0, e3[1]); }
-      var A3 = vAxis(lo3, hi3);
+      var pl3 = catPlan(n), A3 = vAxis(lo3, hi3, { xh: pl3.xh });
       var band = (A3.x1 - A3.x0) / n, bw = band * (n > 20 ? 0.8 : 0.66), gap = Math.max(1, 2 * k);
       var xs3 = labels.map(function (_, t) { return A3.x0 + band * (t + 0.5); });
-      xLabels(xs3, A3, true);
+      catLabels(xs3, A3, pl3);
       var rad = Math.min(4 * k, bw / 4);
       labels.forEach(function (l, t) {
         var x = xs3[t] - bw / 2;
@@ -1045,7 +1088,7 @@ var CM = (function () {
       ex: { t: 'Drafts submitted peak before the deadline', s: 'Essay drafts submitted each week, fall semester', d: 'Week,Drafts\nWeek 1,12\nWeek 2,18\nWeek 3,25\nWeek 4,41\nWeek 5,66\nWeek 6,38\nWeek 7,22\nWeek 8,15' } },
     stackcol: { tip: 'Adds detail to a column chart by splitting each column into parts. Readers can compare totals easily, and the bottom part too.', data: 'Times in rows, one column per part.',
       ex: { t: 'Who visits the writing center', s: 'Visits per semester, by student group', d: 'Semester,First-year,Transfer,Graduate\nFall 2022,420,160,210\nSpring 2023,380,150,240\nFall 2023,460,170,230\nSpring 2024,410,165,270\nFall 2024,500,180,260' } },
-    groupcol: { tip: 'Puts two to four groups side by side, so readers can compare them directly. Not the best choice for comparing totals.', data: 'Categories in rows, one column per group.',
+    groupcol: { tip: 'Puts groups side by side, so readers can compare them directly. Easiest to read with two to four groups; not the best choice for comparing totals.', data: 'Categories in rows, one column per group.',
       ex: { t: 'Scores rose in every skill after the course', s: 'Average score out of 100', d: 'Skill,Pre-test,Post-test\nReading,61,72\nWriting,55,70\nListening,66,74\nSpeaking,58,69' } },
     slope: { tip: 'Shows only the start and the end, so the direction of change stands out. Good when the ups and downs in between do not matter.', data: 'Groups in rows, two number columns (start and end).',
       ex: { t: 'Confidence in academic writing, start and end of the year', s: 'Average self-rating out of 10', d: 'Group,September,May\nFirst-year,4.1,6.8\nTransfer,5.2,6.9\nGraduate,6.0,7.4\nInternational,3.8,6.5' } },
@@ -1059,7 +1102,7 @@ var CM = (function () {
       ex: { t: 'How satisfied students are with each service', s: 'Share of responses', d: 'Service,Very satisfied,Satisfied,Neutral,Dissatisfied\nWriting center,48,32,12,8\nLibrary workshops,30,38,20,12\nTutoring,41,35,15,9\nAdvising,25,35,24,16', pal: 'blues' } },
     bar: { tip: 'The simplest way to compare amounts. Long labels fit easily, and it works well on phones. Turn on sorting to rank the groups.', data: 'Groups in rows, one number column.',
       ex: { t: 'Hours of feedback given in each course', s: 'Total hours, fall semester', d: 'Course,Hours\nFirst-year writing,84\nESL reading,52\nResearch methods,47\nAcademic speaking,38\nGraduate writing,61', sort: true } },
-    groupbar: { tip: 'Compares two to four values within each group, such as two years. Readers compare the bars inside each group first.', data: 'Groups in rows, one column per value.',
+    groupbar: { tip: 'Compares several values within each group, such as two years. Easiest to read with two to four values; readers compare the bars inside each group first.', data: 'Groups in rows, one column per value.',
       ex: { t: 'Enrollment by course, two years', s: 'Students enrolled', d: 'Course,Fall 2023,Fall 2024\nESL reading,48,56\nAcademic speaking,35,42\nFirst-year writing,120,118\nGraduate writing,30,41' } },
     stackbar: { tip: 'Shows totals and the parts that make them up. Readers can compare the totals and the first part most easily.', data: 'Groups in rows, one column per part.',
       ex: { t: 'Students by program and level', s: 'Number of students', d: 'Program,Undergraduate,Graduate\nApplied Linguistics,40,62\nEnglish,180,45\nEducation,150,90\nPsychology,260,38' } },
