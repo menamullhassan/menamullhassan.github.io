@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Chart Maker | M Enam Ull Hassan</title>
 <link rel="canonical" href="https://enamhassan.com/chart-maker.html">
-<meta name="description" content="Make a clear chart from your own numbers. Choose what you want to show, pick from 18 chart types (including a cycle diagram) with advice for each, and download a PNG or SVG.">
+<meta name="description" content="Make a clear chart from your own numbers. Choose what you want to show, pick from 19 chart types (including cycle and Venn diagrams) with advice for each, and download a PNG or SVG.">
 <script>
   (function () {
     var d = document.documentElement;
@@ -64,7 +64,7 @@
   <div class="wrap page-hero cm-hero">
     <p class="eyebrow reveal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h17v-2H4zM5 16h3V9H5zM10.5 16h3V4h-3zM16 16h3v-5h-3z"/></svg><a class="crumb" href="resources.html">Resources</a> · Design tool</p>
     <h1 class="reveal">Chart <em>Maker</em></h1>
-    <p class="lead reveal">Enter your numbers, or the steps of a cycle, in a simple table, choose what you want to show, and pick a chart that fits. Add a title and source, then download it for a slide, paper, or poster.</p>
+    <p class="lead reveal">Enter your numbers, or the parts of a diagram, in a simple table, choose what you want to show, and pick a chart that fits. Add a title and source, then download it for a slide, paper, or poster.</p>
   </div>
 
   <section class="cm-section">
@@ -85,7 +85,7 @@
                 <button type="button" class="cm-opt" data-goal="share"><b>Parts of a whole</b><small>Shares, percentages, survey answers</small></button>
                 <button type="button" class="cm-opt" data-goal="amount"><b>Compare amounts</b><small>How much each group has</small></button>
                 <button type="button" class="cm-opt" data-goal="relation"><b>A relationship</b><small>Does one number rise with another?</small></button>
-                <button type="button" class="cm-opt" data-goal="process"><b>Steps in a cycle</b><small>A process that loops back to the start</small></button>
+                <button type="button" class="cm-opt" data-goal="process"><b>A diagram</b><small>Cycles and overlaps, no numbers needed</small></button>
               </div>
               <p class="cm-h">Chart type</p>
               <div class="cm-types" id="cm-types"></div>
@@ -389,6 +389,8 @@
   .cm-pane .cm-sheet input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; background: var(--bg); position: relative; z-index: 2; }
   .cm-sheet td.x { width: 26px; text-align: center; }
   .cm-sheet.cyc { width: 100%; }
+  .cm-sheet.vn { width: 100%; table-layout: fixed; }
+  .cm-pane .cm-sheet.vn td input[type="text"] { width: 100%; }
   .cm-sheet.cyc tr td { border-bottom: 1px solid var(--line); border-right: 0; }
   .cm-sheet.cyc tr:last-child td { border-bottom: 0; }
   .cm-pane .cm-sheet.cyc td.lb input[type="text"] { width: 100%; }
@@ -586,7 +588,8 @@ var CM = (function () {
     dot:      { goal: 'amount', name: 'Dot plot', need: 2, max: 6 },
     arrow:    { goal: 'amount', name: 'Arrow plot', need: 2, max: 2 },
     scatter:  { goal: 'relation', name: 'Scatter', need: 2, max: 3 },
-    cycle:    { goal: 'process', name: 'Cycle', need: 0, max: 0 }
+    cycle:    { goal: 'process', name: 'Cycle', need: 0, max: 0 },
+    venn:     { goal: 'process', name: 'Venn diagram', need: 0, max: 0 }
   };
 
   /* ---------- render ---------- */
@@ -622,7 +625,9 @@ var CM = (function () {
     var bottom = H - pad;
     if (o.source) { var fs = 17 * k; text(pad, H - pad + fs * 0.2, clip(o.source, fs, maxW), fs, { fill: muted }); bottom -= fs + 22 * k; }
 
+    var P0 = { x: pad, y: y, w: W - 2 * pad, h: bottom - y };
     if (o.type === 'cycle') return cycle();
+    if (o.type === 'venn') return venn();
     if (!D || !D.series || !D.series.length || !D.labels.length) return finish('Add some data to make a chart.');
     if (D.series.length < T.need) return finish(T.name + ' charts need ' + T.need + ' number columns.' + (o.type === 'slope' || o.type === 'arrow' ? ' One for the start and one for the end.' : ''));
 
@@ -1107,6 +1112,117 @@ var CM = (function () {
       return finish(null);
     }
 
+    // Venn diagram: two or three circles; an item typed in more than one column sits in the overlap
+    function venn() {
+      note = '';
+      var cols = (D && D.cols ? D.cols : []).map(function (c) { return { name: String(c.name || '').replace(/\s+/g, ' ').trim(), items: c.items.map(function (t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }).filter(Boolean) }; }).filter(function (c) { return c.name || c.items.length; });
+      if (!cols.length) return finish('Add a column for each circle, with its name in the first row and its items below.');
+      if (cols.length < 2) return finish('A Venn diagram needs at least two circles. Add a second column.');
+      if (cols.length > 3) { cols = cols.slice(0, 3); note = 'A Venn diagram shows up to three circles, so it uses the first three columns.'; }
+      var N = cols.length, names = cols.map(function (c, q) { return c.name || 'Circle ' + (q + 1); });
+      var Cv = pick(names);
+      var keyOf = function (t) { return t.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"'); };
+      var items = [], idx = {};
+      cols.forEach(function (c, q) { c.items.forEach(function (t) { var kk = keyOf(t); if (!(kk in idx)) { idx[kk] = items.length; items.push({ t: t, m: 0 }); } items[idx[kk]].m |= 1 << q; }); });
+      var full = (1 << N) - 1, regions = [];
+      for (var mk = 1; mk <= full; mk++) regions.push({ m: mk, items: items.filter(function (it) { return it.m === mk; }).map(function (it) { return it.t; }) });
+      var regName = function (mk) {
+        var on = names.filter(function (_, q) { return mk & (1 << q); });
+        if (on.length === 1) return 'Only ' + on[0];
+        if (on.length === N) return N === 3 ? 'All three' : 'Both';
+        return on.join(' and ') + ', not ' + names.filter(function (_, q) { return !(mk & (1 << q)); }).join(', ');
+      };
+      // circle centers for r = 1
+      var U = N === 2 ? [[-0.5, 0], [0.5, 0]] : [[-0.525, -0.303], [0.525, -0.303], [0, 0.606]];
+      var nsz = 20 * k, nlh = nsz * 1.25;
+      var labelsAt = function (r) {
+        return names.map(function (nm, q) {
+          var maxW = N === 2 ? 1.5 * r : 1.2 * r, ln = wrap(nm, nsz, maxW, 600).slice(0, 2);
+          if (ln.length === 2 && wrap(nm, nsz, maxW, 600).length > 2) ln[1] = clip(ln[1] + '…', nsz, maxW);
+          ln = ln.map(function (l) { return clip(l, nsz, maxW); });
+          var w = Math.max.apply(null, ln.map(function (l) { return tw(l, nsz, 600); })), h = ln.length * nlh, x, y, an;
+          var cx0 = U[q][0] * r, cy0 = U[q][1] * r;
+          if (N === 2) { x = q ? 0.85 * r : -0.85 * r; y = -r - 10 * k - h; an = 'middle'; }
+          else if (q === 0) { x = cx0 - 0.72 * r - 6 * k; y = cy0 - 0.72 * r - h; an = 'end'; }
+          else if (q === 1) { x = cx0 + 0.72 * r + 6 * k; y = cy0 - 0.72 * r - h; an = 'start'; }
+          else { x = cx0 + 0.74 * r + 6 * k; y = cy0 + 0.70 * r; an = 'start'; }
+          var x0 = an === 'middle' ? x - w / 2 : an === 'end' ? x - w : x;
+          return { ln: ln, x: x, y: y, an: an, box: [x0, y, x0 + w, y + h] };
+        });
+      };
+      var bbox = function (r) {
+        var b = [Infinity, Infinity, -Infinity, -Infinity];
+        U.forEach(function (u) { b[0] = Math.min(b[0], (u[0] - 1) * r); b[1] = Math.min(b[1], (u[1] - 1) * r); b[2] = Math.max(b[2], (u[0] + 1) * r); b[3] = Math.max(b[3], (u[1] + 1) * r); });
+        labelsAt(r).forEach(function (L) { b[0] = Math.min(b[0], L.box[0]); b[1] = Math.min(b[1], L.box[1]); b[2] = Math.max(b[2], L.box[2]); b[3] = Math.max(b[3], L.box[3]); });
+        return b;
+      };
+      var lo2 = 0, hi2 = Math.max(P0.w, P0.h);
+      for (var it2 = 0; it2 < 40; it2++) { var md = (lo2 + hi2) / 2, bb = bbox(md); if (bb[2] - bb[0] <= P0.w && bb[3] - bb[1] <= P0.h) lo2 = md; else hi2 = md; }
+      var r = lo2;
+      if (r < 60 * k) return finish('Not enough room for this diagram. Try a larger size or shorter circle names.');
+      var B2 = bbox(r), ox = P0.x + (P0.w - (B2[2] - B2[0])) / 2 - B2[0], oy = P0.y + (P0.h - (B2[3] - B2[1])) / 2 - B2[1];
+      var C2 = U.map(function (u) { return [ox + u[0] * r, oy + u[1] * r]; });
+      var maskAt = function (x, y2) { var mm = 0; C2.forEach(function (c, q) { if ((x - c[0]) * (x - c[0]) + (y2 - c[1]) * (y2 - c[1]) < r * r) mm |= 1 << q; }); return mm; };
+      var fs0 = Math.max(12 * k, Math.min(19 * k, r * 0.1));
+      function layout(list, w, h, fs) {
+        var lh = fs * 1.3, cap = Math.max(1, Math.floor(h / lh)), lines = [], shown = 0, cut = 0;
+        for (var q = 0; q < list.length; q++) {
+          var all = wrap(list[q], fs, w, 400), wl = all.slice(0, 3);
+          if (all.length > 3) wl[2] = wl[2] + '…';
+          wl = wl.map(function (l) { if (tw(l, fs) > w) cut++; return clip(l, fs, w); });
+          if (all.length > 3) cut++;
+          var left = list.length - q - 1;
+          if (lines.length + wl.length > cap - (left ? 1 : 0)) break;
+          lines = lines.concat(wl); shown++;
+        }
+        var more = list.length - shown;
+        if (more) { if (lines.length >= cap) lines.pop(); lines.push({ more: '+' + more + ' more' }); }
+        return { lines: lines, shown: shown, cut: cut, extra: lines.length - shown, fs: fs, lh: lh };
+      }
+      // find each region's middle and the largest text box that fits inside it
+      var step = r / 30, pad2 = r * 0.04;
+      regions.forEach(function (R) {
+        var sx = 0, sy = 0, cnt = 0;
+        for (var gx = ox - 1.6 * r; gx <= ox + 1.6 * r; gx += step) for (var gy = oy - 1.6 * r; gy <= oy + 1.6 * r; gy += step) if (maskAt(gx, gy) === R.m) { sx += gx; sy += gy; cnt++; }
+        if (!cnt) return;
+        R.cx = sx / cnt; R.cy = sy / cnt;
+        var inside = function (w, h) {
+          for (var t = 0; t <= 12; t++) {
+            var fx = -w / 2 - pad2 + (w + 2 * pad2) * t / 12, fy = -h / 2 - pad2 + (h + 2 * pad2) * t / 12;
+            if (maskAt(R.cx + fx, R.cy - h / 2 - pad2) !== R.m || maskAt(R.cx + fx, R.cy + h / 2 + pad2) !== R.m || maskAt(R.cx - w / 2 - pad2, R.cy + fy) !== R.m || maskAt(R.cx + w / 2 + pad2, R.cy + fy) !== R.m) return false;
+          }
+          return true;
+        };
+        // try several box shapes and keep the one that shows the most items, then the most room
+        var best2 = null;
+        [0.4, 0.6, 0.8, 1, 1.3, 1.7, 2.2, 3, 4].forEach(function (asp) {
+          var a = 0, b = 2 * r;
+          for (var q = 0; q < 24; q++) { var mh = (a + b) / 2; if (inside(mh * asp, mh)) a = mh; else b = mh; }
+          [1, 0.9, 0.8].forEach(function (fsc) {
+            var fz = Math.max(11 * k, fs0 * fsc), L2 = layout(R.items, a * asp, a, fz), sc = L2.shown * 1e7 - L2.cut * 1e5 - L2.extra * 150 + fsc * 1e3 + a * a * asp / (r * r);
+            if (!best2 || sc > best2.sc) best2 = { w: a * asp, h: a, sc: sc, L: L2 };
+          });
+        });
+        R.w = best2.w; R.h = best2.h; R.L = best2.L;
+      });
+      // circles: light fill, colored outline
+      C2.forEach(function (c, q) { out.push('<circle cx="' + f1(c[0]) + '" cy="' + f1(c[1]) + '" r="' + f1(r) + '" fill="' + Cv[q] + '" fill-opacity="' + (dark ? 0.24 : 0.18) + '"' + tip(names[q] + ': ' + cols[q].items.length + ' item' + (cols[q].items.length === 1 ? '' : 's')) + '/>'); });
+      C2.forEach(function (c, q) { out.push('<circle cx="' + f1(c[0]) + '" cy="' + f1(c[1]) + '" r="' + f1(r) + '" fill="none" stroke="' + Cv[q] + '" stroke-width="' + f1(sw) + '" pointer-events="none"/>'); });
+      labelsAt(r).forEach(function (L) { L.ln.forEach(function (l, q) { text(ox + L.x, oy + L.y + q * nlh + nsz * 0.9, l, nsz, { anchor: L.an, w: 600 }); }); });
+      // items in each part
+      regions.forEach(function (R) {
+        if (!R.items.length || R.w == null) return;
+        var lines = R.L.lines, fs = R.L.fs, lh = R.L.lh;
+        var y0 = R.cy - (lines.length - 1) * lh / 2;
+        out.push('<g' + tip(regName(R.m) + '\n' + R.items.slice(0, 12).join('\n') + (R.items.length > 12 ? '\n+' + (R.items.length - 12) + ' more' : '')) + '>');
+        out.push('<rect x="' + f1(R.cx - R.w / 2) + '" y="' + f1(R.cy - R.h / 2) + '" width="' + f1(R.w) + '" height="' + f1(R.h) + '" fill="transparent"/>');
+        lines.forEach(function (l, q) { if (l.more) text(R.cx, y0 + q * lh, l.more, fs, { anchor: 'middle', base: 'central', fill: muted }); else text(R.cx, y0 + q * lh, l, fs, { anchor: 'middle', base: 'central' }); });
+        out.push('</g>');
+      });
+      if (!items.length) note = (note ? note + ' ' : '') + 'Add items under each circle’s name to fill the diagram.';
+      return finish(null);
+    }
+
     function finish(msg) {
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" font-family="' + FONT.replace(/"/g, '&quot;') + '">' + (o.fontCss ? '<style>' + o.fontCss + '</style>' : '') + out.join('') + '</svg>';
       return { svg: svg, msg: msg, note: msg ? '' : note, tips: tips };
@@ -1197,8 +1313,10 @@ var CM = (function () {
       ex: { t: 'Every class improved its reading speed', s: 'Words per minute, start and end of term', d: 'Class,Start,End\nLevel 1,82,104\nLevel 2,95,121\nLevel 3,110,128\nLevel 4,124,139\nLevel 5,131,152', sort: false } },
     scatter: { tip: 'Shows whether two numbers move together. One dot per case. Add a third number column to size the dots. Numbers on the chart become names.', data: 'Cases in rows: name, x number, y number, and an optional size.',
       ex: { t: 'More reading, larger vocabulary', s: 'Each dot is one student', d: 'Student,Hours of reading per week,Vocabulary score\nA,1,42\nB,2,48\nC,2.5,55\nD,3,51\nE,4,63\nF,4.5,60\nG,5,70\nH,6,72\nI,7,79\nJ,8,83\nK,3.5,58\nL,6.5,68' } },
-    cycle: { tip: 'Shows steps that repeat in a loop, such as the teaching-learning cycle. The first step sits at the top, and the arrows run clockwise. Best with three to eight short steps. Turn off “Show numbers” to hide the step numbers.', data: 'One step per row, in order, starting with the step at the top. No numbers needed.',
-      ex: { t: 'The teaching-learning cycle', s: 'Five stages, clockwise from the top', src: 'Source: adapted from the teaching-learning cycle in genre-based pedagogy', d: 'Developing the context\nModeling and deconstructing\nJoint construction\nIndependent construction\nLinking to other texts', pal: 'blues' } }
+    cycle: { tip: 'Shows steps that repeat in a loop, such as the teaching-learning cycle. The first step sits at the top, and the arrows run clockwise. Best with three to eight short steps. Turn off “Show step numbers” in Style to hide the numbers.', data: 'One step per row, in order, starting with the step at the top. No numbers needed.',
+      ex: { t: 'The teaching-learning cycle', s: 'Five stages, clockwise from the top', src: 'Source: adapted from the teaching-learning cycle in genre-based pedagogy', d: 'Developing the context\nModeling and deconstructing\nJoint construction\nIndependent construction\nLinking to other texts', pal: 'blues' } },
+    venn: { tip: 'Shows what two or three groups share and what sets each one apart. Best with a few short items in each part. With three circles, the Square or 4:3 size gives the items more room.', data: 'One column per circle, with its name in the first row and its items below. Anything you type in more than one column goes in the overlap.',
+      ex: { t: 'How first and second language learning compare', s: 'Items in both lists sit in the overlap', d: 'First language,Second language\nStarts at birth,Builds on a first language\nLearned from caregivers,Often learned in class\nAlmost always succeeds,Outcomes vary widely\nNeeds meaningful input,Needs meaningful input\nFollows stages of development,Follows stages of development\nErrors are a normal part,Errors are a normal part', pal: 'bright' } }
   };
   var ICONS = {
     line: '<path d="M3 22 L13 14 L22 17 L33 7 L45 10" fill="none" stroke-width="2.4"/><path d="M3 25 L14 22 L23 23 L34 18 L45 19" fill="none" stroke-width="2.4" opacity=".45"/>',
@@ -1218,7 +1336,8 @@ var CM = (function () {
     dot: '<path d="M10 7H36M16 16H40M6 25H28" stroke-width="3" opacity=".25"/><circle cx="10" cy="7" r="3" stroke="none"/><circle cx="36" cy="7" r="3" stroke="none" opacity=".5"/><circle cx="16" cy="16" r="3" stroke="none"/><circle cx="40" cy="16" r="3" stroke="none" opacity=".5"/><circle cx="6" cy="25" r="3" stroke="none"/><circle cx="28" cy="25" r="3" stroke="none" opacity=".5"/>',
     arrow: '<g stroke-width="2"><path d="M8 7H30M14 16H40M6 25H24"/></g><circle cx="8" cy="7" r="2.6" stroke="none"/><circle cx="14" cy="16" r="2.6" stroke="none"/><circle cx="6" cy="25" r="2.6" stroke="none"/><path d="M30 3.5L36 7L30 10.5zM40 12.5L46 16L40 19.5zM24 21.5L30 25L24 28.5z" stroke="none"/>',
     scatter: '<circle cx="8" cy="24" r="2.6" stroke="none"/><circle cx="14" cy="20" r="2.6" stroke="none"/><circle cx="19" cy="22" r="2.6" stroke="none"/><circle cx="24" cy="15" r="2.6" stroke="none"/><circle cx="30" cy="13" r="2.6" stroke="none"/><circle cx="35" cy="8" r="2.6" stroke="none"/><circle cx="41" cy="6" r="2.6" stroke="none"/><path d="M4 4V28H46" fill="none" stroke-width="1.2" opacity=".45"/>',
-    cycle: '<path d="M31 6.5Q38 7.5 40 12M40 20Q38 24.5 31 25.5M17 25.5Q10 24.5 8 20M8 12Q10 7.5 17 6.5" fill="none" stroke-width="1.2" opacity=".45"/><rect x="17" y="3" width="14" height="7" rx="1.5" stroke="none"/><rect x="34" y="12.5" width="12" height="7" rx="1.5" stroke="none" opacity=".45"/><rect x="17" y="22" width="14" height="7" rx="1.5" stroke="none"/><rect x="2" y="12.5" width="12" height="7" rx="1.5" stroke="none" opacity=".45"/>'
+    cycle: '<path d="M31 6.5Q38 7.5 40 12M40 20Q38 24.5 31 25.5M17 25.5Q10 24.5 8 20M8 12Q10 7.5 17 6.5" fill="none" stroke-width="1.2" opacity=".45"/><rect x="17" y="3" width="14" height="7" rx="1.5" stroke="none"/><rect x="34" y="12.5" width="12" height="7" rx="1.5" stroke="none" opacity=".45"/><rect x="17" y="22" width="14" height="7" rx="1.5" stroke="none"/><rect x="2" y="12.5" width="12" height="7" rx="1.5" stroke="none" opacity=".45"/>',
+    venn: '<circle cx="19" cy="16" r="11" stroke="none" opacity=".45"/><circle cx="29" cy="16" r="11" stroke="none" opacity=".45"/>'
   };
   var GOALS = { time: [], share: [], amount: [], relation: [], process: [] };
   Object.keys(CM.TYPES).forEach(function (t) { GOALS[CM.TYPES[t].goal].push(t); });
@@ -1269,12 +1388,19 @@ var CM = (function () {
   }
   function drawSheet() {
     var cyc = st.type === 'cycle';
-    $('cm-dh').textContent = cyc ? '1 · Your steps' : '1 · Your numbers';
+    var vn = st.type === 'venn', noNum = cyc || vn;
+    $('cm-dh').textContent = cyc ? '1 · Your steps' : vn ? '1 · Your circles' : '1 · Your numbers';
     $('cm-addrow-t').textContent = cyc ? 'Step' : 'Row';
-    $('cm-addcol').hidden = $('cm-swap').hidden = $('cm-fmth').hidden = $('cm-fmt').hidden = cyc;
-    if (cyc) $('cm-custom').hidden = true; else $('cm-custom').hidden = st.fmt !== 'custom';
-    $('cm-wordsh').textContent = (cyc ? '2' : '3') + ' · Words on the chart';
+    $('cm-addcol').hidden = cyc || (vn && grid[0].length >= 3);
+    $('cm-swap').hidden = $('cm-fmth').hidden = $('cm-fmt').hidden = noNum;
+    if (noNum) $('cm-custom').hidden = true; else $('cm-custom').hidden = st.fmt !== 'custom';
+    $('cm-wordsh').textContent = (noNum ? '2' : '3') + ' · Words on the chart';
     $('cm-sheet').classList.toggle('cyc', cyc);
+    $('cm-sheet').classList.toggle('vn', vn);
+    // style options that do nothing for diagrams are hidden
+    ['cm-legend', 'cm-grid', 'cm-div', 'cm-zero', 'cm-sort'].forEach(function (id) { $(id).closest('label').hidden = noNum; });
+    $('cm-values').closest('label').hidden = vn;
+    $('cm-values').nextElementSibling.textContent = cyc ? 'Show step numbers' : 'Show numbers';
     if (cyc) {
       var hc = '';
       grid.forEach(function (r, ri) {
@@ -1288,16 +1414,16 @@ var CM = (function () {
     grid.forEach(function (r, ri) {
       h += '<tr>';
       r.forEach(function (c, ci) {
-        var cls = ri === 0 ? 'hd' : ci === 0 ? 'lb' : 'nm';
-        var ph = ri === 0 ? (ci === 0 ? 'Label' : 'Column name') : ci === 0 ? 'Label' : '';
-        var lab = ri === 0 ? (ci === 0 ? 'Heading for the labels' : 'Name of column ' + ci) : (ci === 0 ? 'Label, row ' + ri : (grid[0][ci] || 'Column ' + ci) + ', ' + (grid[ri][0] || 'row ' + ri));
+        var cls = ri === 0 ? 'hd' : ci === 0 || vn ? 'lb' : 'nm';
+        var ph = ri === 0 ? (vn ? 'Circle ' + (ci + 1) : ci === 0 ? 'Label' : 'Column name') : ci === 0 && !vn ? 'Label' : vn && ri === 1 ? 'Item' : '';
+        var lab = vn ? (ri === 0 ? 'Name of circle ' + (ci + 1) : (grid[0][ci] || 'Circle ' + (ci + 1)) + ', item ' + ri) : ri === 0 ? (ci === 0 ? 'Heading for the labels' : 'Name of column ' + ci) : (ci === 0 ? 'Label, row ' + ri : (grid[0][ci] || 'Column ' + ci) + ', ' + (grid[ri][0] || 'row ' + ri));
         h += '<td class="' + cls + '"><input type="text" data-r="' + ri + '" data-c="' + ci + '" value="' + esc(c) + '" placeholder="' + ph + '" aria-label="' + esc(lab) + '"' + (cls === 'nm' ? ' inputmode="decimal"' : '') + ' autocomplete="off" spellcheck="false"></td>';
       });
       h += ri === 0 ? '<td class="x"></td>' : '<td class="x"><button type="button" data-delrow="' + ri + '" aria-label="Delete row ' + ri + '" title="Delete row"' + (grid.length <= 2 ? ' disabled' : '') + '>×</button></td>';
       h += '</tr>';
     });
-    h += '<tr class="xrow"><td></td>';
-    for (var c = 1; c < w; c++) h += '<td><button type="button" data-delcol="' + c + '" aria-label="Delete column ' + c + '" title="Delete column"' + (w <= 2 ? ' disabled' : '') + '>×</button></td>';
+    h += '<tr class="xrow">' + (vn ? '' : '<td></td>');
+    for (var c = vn ? 0 : 1; c < w; c++) h += '<td><button type="button" data-delcol="' + c + '" aria-label="Delete column ' + c + '" title="Delete column"' + (w <= 2 ? ' disabled' : '') + '>×</button></td>';
     h += '<td></td></tr>';
     $('cm-sheet').innerHTML = h;
   }
@@ -1399,6 +1525,7 @@ var CM = (function () {
   /* your own colors: one picker per series or slice; the color follows the name */
   var swSig = '';
   function colorTargets(D) {
+    if (D && st.type === 'venn') return (D.cols || []).filter(function (c) { return c.name.trim() || c.items.some(function (t) { return String(t).trim(); }); }).slice(0, 3).map(function (c, i) { var nm = c.name.replace(/\s+/g, ' ').trim() || 'Circle ' + (i + 1); return { key: nm, label: nm }; });
     if (D && !D.error && st.type === 'cycle') return cycleSteps(D).map(function (l) { return { key: l, label: l }; });
     if (!D || D.error || !D.series.length) return [];
     var T = CM.TYPES[st.type], S = D.series.slice(0, T.max);
@@ -1448,6 +1575,7 @@ var CM = (function () {
   function opts(extra) {
     var sz = SIZES[st.size], D = CM.parse(gridText());
     // a cycle has no heading row: every row in the first column is a step
+    if (st.type === 'venn') D = { labels: [], series: [], skipped: [], cols: grid[0].map(function (_, c) { return { name: String(grid[0][c] || ''), items: grid.slice(1).map(function (r) { return r[c]; }) }; }) };
     if (st.type === 'cycle') D = { labels: grid.map(function (r) { return r[0]; }), series: [], skipped: [], extra: grid.some(function (r) { return r.slice(1).some(function (c) { return String(c).trim(); }); }) };
     var FM = { plain: ['', ''], pct: ['', '%'], dollar: ['$', ''], custom: [$('cm-prefix').value, $('cm-suffix').value] }[st.fmt || 'plain'];
     var o = { type: st.type, data: D.error ? null : D, W: sz[0], H: sz[1], title: $('cm-title').value.trim(), sub: $('cm-sub').value.trim(), source: $('cm-source').value.trim(),
@@ -1459,10 +1587,11 @@ var CM = (function () {
   function render() {
     var r = opts(), D = r.D;
     var shape = '';
-    if (!D.error && st.type === 'cycle') { var nst = cycleSteps(D).length; shape = nst + ' step' + (nst === 1 ? '' : 's'); }
+    if (st.type === 'venn') { var vc = colorTargets(D).length, vi = {}; (D.cols || []).slice(0, 3).forEach(function (c) { c.items.forEach(function (t) { t = String(t).replace(/\s+/g, ' ').trim().toLowerCase(); if (t) vi[t] = 1; }); }); var ni = Object.keys(vi).length; shape = vc + ' circle' + (vc === 1 ? '' : 's') + ' · ' + ni + ' item' + (ni === 1 ? '' : 's'); }
+    else if (!D.error && st.type === 'cycle') { var nst = cycleSteps(D).length; shape = nst + ' step' + (nst === 1 ? '' : 's'); }
     else if (!D.error) shape = D.labels.length + ' row' + (D.labels.length === 1 ? '' : 's') + ' · ' + D.series.length + ' column' + (D.series.length === 1 ? '' : 's') + ' of numbers';
     $('cm-shape').textContent = shape;
-    $('cm-hint').textContent = st.type === 'cycle' ? 'Hover over or tap a step to see what comes next.' : 'Hover over or tap the chart to check the numbers.';
+    $('cm-hint').textContent = st.type === 'cycle' ? 'Hover over or tap a step to see what comes next.' : st.type === 'venn' ? 'Hover over or tap a part of the diagram to see its items.' : 'Hover over or tap the chart to check the numbers.';
     var out = CM.render(r.o);
     lastSvg = out.svg; lastTips = out.tips;
     $('cm-canvas').innerHTML = out.svg;
@@ -1474,7 +1603,7 @@ var CM = (function () {
     var warn = [];
     if (out.note) warn.push(out.note);
     if (!D.error && st.type === 'cycle') { if (D.extra) warn.push('A cycle uses only the first column of your table.'); }
-    else if (!D.error && D.skipped.length) warn.push('Columns without numbers were left out: ' + D.skipped.join(', ') + '.');
+    else if (!D.error && st.type !== 'venn' && D.skipped.length) warn.push('Columns without numbers were left out: ' + D.skipped.join(', ') + '.');
     $('cm-note').hidden = !warn.length; $('cm-note').textContent = warn.join(' ');
     $('cm-dlbtn').disabled = !!out.msg;
     $('cm-dim1').textContent = r.o.W + ' × ' + r.o.H + ' px';
