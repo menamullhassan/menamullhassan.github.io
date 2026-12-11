@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Chart Maker | M Enam Ull Hassan</title>
 <link rel="canonical" href="https://enamhassan.com/chart-maker.html">
-<meta name="description" content="Make a clear chart from your own numbers. Choose what you want to show, pick from 17 chart types with advice for each, and download a PNG or SVG.">
+<meta name="description" content="Make a clear chart from your own numbers. Choose what you want to show, pick from 18 chart types (including a cycle diagram) with advice for each, and download a PNG or SVG.">
 <script>
   (function () {
     var d = document.documentElement;
@@ -64,7 +64,7 @@
   <div class="wrap page-hero cm-hero">
     <p class="eyebrow reveal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h17v-2H4zM5 16h3V9H5zM10.5 16h3V4h-3zM16 16h3v-5h-3z"/></svg><a class="crumb" href="resources.html">Resources</a> · Design tool</p>
     <h1 class="reveal">Chart <em>Maker</em></h1>
-    <p class="lead reveal">Enter your numbers in a simple table, choose what you want to show, and pick a chart that fits. Add a title and source, then download it for a slide, paper, or poster.</p>
+    <p class="lead reveal">Enter your numbers, or the steps of a cycle, in a simple table, choose what you want to show, and pick a chart that fits. Add a title and source, then download it for a slide, paper, or poster.</p>
   </div>
 
   <section class="cm-section">
@@ -85,6 +85,7 @@
                 <button type="button" class="cm-opt" data-goal="share"><b>Parts of a whole</b><small>Shares, percentages, survey answers</small></button>
                 <button type="button" class="cm-opt" data-goal="amount"><b>Compare amounts</b><small>How much each group has</small></button>
                 <button type="button" class="cm-opt" data-goal="relation"><b>A relationship</b><small>Does one number rise with another?</small></button>
+                <button type="button" class="cm-opt" data-goal="process"><b>Steps in a cycle</b><small>A process that loops back to the start</small></button>
               </div>
               <p class="cm-h">Chart type</p>
               <div class="cm-types" id="cm-types"></div>
@@ -184,7 +185,7 @@
               <div class="cm-tip" id="cm-tip" hidden></div>
             </div>
             <p class="cm-note cm-warn" id="cm-note" hidden></p>
-            <p class="cm-note">Hover over or tap the chart to check the numbers.</p>
+            <p class="cm-note" id="cm-hint">Hover over or tap the chart to check the numbers.</p>
           </div>
         </div>
       </div>
@@ -336,6 +337,7 @@
   .cm-goals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .cm-goals button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 11px 12px; border: 0; border-radius: 12px; background: var(--bg); color: var(--ink); box-shadow: var(--neu-out-sm); text-align: left; }
   .cm-goals b { font-size: .8125rem; line-height: 1.25; }
+  .cm-goals [data-goal="process"] { grid-column: 1 / -1; }
   .cm-goals small { font-size: .71875rem; line-height: 1.35; color: var(--muted); }
   .cm-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .cm-types button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 9px; border: 0; border-radius: 12px; background: var(--bg); color: var(--ink); box-shadow: var(--neu-out-sm); font-size: .71875rem; font-weight: 600; line-height: 1.2; text-align: center; }
@@ -579,7 +581,8 @@ var CM = (function () {
     stackbar: { goal: 'amount', name: 'Stacked bar', need: 2, max: 8, pos: true },
     dot:      { goal: 'amount', name: 'Dot plot', need: 2, max: 6 },
     arrow:    { goal: 'amount', name: 'Arrow plot', need: 2, max: 2 },
-    scatter:  { goal: 'relation', name: 'Scatter', need: 2, max: 3 }
+    scatter:  { goal: 'relation', name: 'Scatter', need: 2, max: 3 },
+    cycle:    { goal: 'process', name: 'Cycle', need: 0, max: 0 }
   };
 
   /* ---------- render ---------- */
@@ -615,6 +618,7 @@ var CM = (function () {
     var bottom = H - pad;
     if (o.source) { var fs = 17 * k; text(pad, H - pad + fs * 0.2, clip(o.source, fs, maxW), fs, { fill: muted }); bottom -= fs + 22 * k; }
 
+    if (o.type === 'cycle') return cycle();
     if (!D || !D.series || !D.series.length || !D.labels.length) return finish('Add some data to make a chart.');
     if (D.series.length < T.need) return finish(T.name + ' charts need ' + T.need + ' number columns.' + (o.type === 'slope' || o.type === 'arrow' ? ' One for the start and one for the end.' : ''));
 
@@ -1022,6 +1026,83 @@ var CM = (function () {
 
     return finish(null);
 
+    // cycle diagram: one box per step, placed clockwise from the top, with curved arrows between them
+    function cycle() {
+      note = '';
+      var steps = D && D.labels ? D.labels.map(function (l) { return String(l == null ? '' : l).replace(/\s+/g, ' ').trim(); }).filter(Boolean) : [];
+      if (!steps.length) return finish('Add the steps of your cycle, one per row.');
+      if (steps.length < 3) return finish('A cycle needs at least three steps. Add one step per row.');
+      if (steps.length > 12) { steps = steps.slice(0, 12); note = 'A cycle shows up to 12 steps, so it uses the first 12.'; }
+      var N = steps.length, Cc = pick(steps);
+      var PC = { x: pad, y: y, w: W - 2 * pad, h: bottom - y };
+      var th = steps.map(function (_, q) { return -Math.PI / 2 + q * 2 * Math.PI / N; });
+      var cs = th.map(Math.cos), sn = th.map(Math.sin);
+      var cMin = Math.min.apply(null, cs), cMax = Math.max.apply(null, cs), sMin = Math.min.apply(null, sn), sMax = Math.max.apply(null, sn);
+      var num = o.values, best = null;
+      var fsList = [34, 32, 30, 27, 24, 21, 19, 17, 15, 13].map(function (v) { return v * k; });
+      var chars = [13, 11, 16, 9, 20, 7];
+      for (var a = 0; a < fsList.length && !best; a++) {
+        for (var b = 0; b < chars.length && !best; b++) {
+          var fs = fsList[a], maxT = chars[b] * fs * 0.56;
+          var L = steps.map(function (s) { return wrap(s, fs, maxT, 600); });
+          var nl = Math.max.apply(null, L.map(function (l) { return l.length; }));
+          if (nl > 4) continue;
+          var tW = Math.max.apply(null, L.map(function (l) { return Math.max.apply(null, l.map(function (t) { return tw(t, fs, 600); })); }));
+          if (tW > maxT * 1.25 && b < chars.length - 1) continue;
+          var bw = tW + fs * 1.8, bh = nl * fs * 1.22 + fs * 1.3;
+          var br = num ? Math.max(13 * k, fs * 0.6) : 0, ov = num ? br * 0.7 : 0;
+          var A = { x: PC.x + ov, y: PC.y + ov, w: PC.w - ov, h: PC.h - ov };
+          // the arrows follow the whole ellipse, so it must fit as well as the boxes
+          var lo1 = function (r, mn, half) { return Math.max(-r * mn + half, r + 14 * k); }, hi1 = function (r, mx, half) { return Math.max(r * mx + half, r + 14 * k); };
+          var fit = function (room, mn, mx, half) { var l = 0, h = room; for (var it = 0; it < 40; it++) { var md = (l + h) / 2; if (lo1(md, mn, half) + hi1(md, mx, half) <= room) l = md; else h = md; } return l; };
+          var rx = fit(A.w, cMin, cMax, bw / 2), ry = fit(A.h, sMin, sMax, bh / 2);
+          if (rx < 20 * k || ry < 20 * k) continue;
+          rx = Math.min(rx, ry * 2.3); ry = Math.min(ry, rx * 1.05);
+          var cx = A.x + lo1(rx, cMin, bw / 2) + (A.w - lo1(rx, cMin, bw / 2) - hi1(rx, cMax, bw / 2)) / 2;
+          var cy = A.y + lo1(ry, sMin, bh / 2) + (A.h - lo1(ry, sMin, bh / 2) - hi1(ry, sMax, bh / 2)) / 2;
+          var gp = Math.max(34 * k, fs * 1.5), ok = true;
+          var X = cs.map(function (c) { return cx + rx * c; }), Y = sn.map(function (s) { return cy + ry * s; });
+          for (var i = 0; i < N && ok; i++) for (var j = i + 1; j < N && ok; j++) if (Math.abs(X[i] - X[j]) < bw + gp && Math.abs(Y[i] - Y[j]) < bh + gp) ok = false;
+          if (ok) best = { fs: fs, L: L, bw: bw, bh: bh, rx: rx, ry: ry, cx: cx, cy: cy, X: X, Y: Y, br: br };
+        }
+      }
+      if (!best) return finish('Not enough room for these steps. Try a larger size, shorter step names, or fewer steps.');
+      var B = best, rad = Math.min(B.bh * 0.2, 6 * k), m = 10 * k, hs = Math.max(8 * k, sw * 2.6);
+      var inBox = function (px, py, q) { return Math.abs(px - B.X[q]) < B.bw / 2 + m && Math.abs(py - B.Y[q]) < B.bh / 2 + m; };
+      // arrows along the ellipse, from the edge of one box to the edge of the next
+      for (var q = 0; q < N; q++) {
+        var nx = (q + 1) % N, pts = [];
+        for (var t = 0; t <= 160; t++) {
+          var ang = th[q] + t / 160 * 2 * Math.PI / N, px = B.cx + B.rx * Math.cos(ang), py = B.cy + B.ry * Math.sin(ang);
+          if (!inBox(px, py, q) && !inBox(px, py, nx)) pts.push([px, py]);
+        }
+        if (pts.length < 3) continue;
+        var e = pts[pts.length - 1], back = pts[Math.max(0, pts.length - 6)];
+        var len = 0; for (var u = 1; u < pts.length; u++) len += Math.hypot(pts[u][0] - pts[u - 1][0], pts[u][1] - pts[u - 1][1]);
+        if (len < hs * 1.5) continue;
+        var lineP = pts.slice(0, Math.max(2, pts.length - 2));
+        out.push('<path d="M' + lineP.map(function (p2) { return f1(p2[0]) + ' ' + f1(p2[1]); }).join('L') + '" fill="none" stroke="' + axis + '" stroke-width="' + f1(sw * 0.8) + '" stroke-linecap="round"/>');
+        var dx = e[0] - back[0], dy = e[1] - back[1], dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+        var w1 = [e[0] - dx * hs * 1.3 - dy * hs * 0.75, e[1] - dy * hs * 1.3 + dx * hs * 0.75], w2 = [e[0] - dx * hs * 1.3 + dy * hs * 0.75, e[1] - dy * hs * 1.3 - dx * hs * 0.75];
+        out.push('<path d="M' + f1(w1[0]) + ' ' + f1(w1[1]) + 'L' + f1(e[0]) + ' ' + f1(e[1]) + 'L' + f1(w2[0]) + ' ' + f1(w2[1]) + 'z" fill="' + axis + '" stroke="' + axis + '" stroke-width="' + f1(k) + '" stroke-linejoin="round"/>');
+      }
+      // boxes
+      steps.forEach(function (s, q) {
+        var x0 = B.X[q] - B.bw / 2, y0 = B.Y[q] - B.bh / 2, fc = textOn(Cc[q]);
+        out.push('<g' + tip('Step ' + (q + 1) + ' of ' + N + ': ' + s + '\nNext: ' + steps[(q + 1) % N]) + '>');
+        out.push('<rect x="' + f1(x0) + '" y="' + f1(y0) + '" width="' + f1(B.bw) + '" height="' + f1(B.bh) + '" rx="' + f1(rad) + '" fill="' + Cc[q] + '"/>');
+        var ln = B.L[q];
+        ln.forEach(function (l, r) { text(B.X[q], B.Y[q] + (r - (ln.length - 1) / 2) * B.fs * 1.22, l, B.fs, { anchor: 'middle', base: 'central', w: 600, fill: fc }); });
+        if (num) {
+          var bx = x0 + B.br * 0.3, by = y0 + B.br * 0.3;
+          out.push('<circle cx="' + f1(bx) + '" cy="' + f1(by) + '" r="' + f1(B.br) + '" fill="' + surf + '" stroke="' + Cc[q] + '" stroke-width="' + f1(2.5 * k) + '"/>');
+          text(bx, by, String(q + 1), B.br * 1.05, { anchor: 'middle', base: 'central', w: 700 });
+        }
+        out.push('</g>');
+      });
+      return finish(null);
+    }
+
     function finish(msg) {
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" font-family="' + FONT.replace(/"/g, '&quot;') + '">' + (o.fontCss ? '<style>' + o.fontCss + '</style>' : '') + out.join('') + '</svg>';
       return { svg: svg, msg: msg, note: msg ? '' : note, tips: tips };
@@ -1111,7 +1192,9 @@ var CM = (function () {
     arrow: { tip: 'Shows a change for many groups in little space: the dot is where they started and the arrow is where they ended.', data: 'Groups in rows, two number columns (start and end).',
       ex: { t: 'Every class improved its reading speed', s: 'Words per minute, start and end of term', d: 'Class,Start,End\nLevel 1,82,104\nLevel 2,95,121\nLevel 3,110,128\nLevel 4,124,139\nLevel 5,131,152', sort: false } },
     scatter: { tip: 'Shows whether two numbers move together. One dot per case. Add a third number column to size the dots. Numbers on the chart become names.', data: 'Cases in rows: name, x number, y number, and an optional size.',
-      ex: { t: 'More reading, larger vocabulary', s: 'Each dot is one student', d: 'Student,Hours of reading per week,Vocabulary score\nA,1,42\nB,2,48\nC,2.5,55\nD,3,51\nE,4,63\nF,4.5,60\nG,5,70\nH,6,72\nI,7,79\nJ,8,83\nK,3.5,58\nL,6.5,68' } }
+      ex: { t: 'More reading, larger vocabulary', s: 'Each dot is one student', d: 'Student,Hours of reading per week,Vocabulary score\nA,1,42\nB,2,48\nC,2.5,55\nD,3,51\nE,4,63\nF,4.5,60\nG,5,70\nH,6,72\nI,7,79\nJ,8,83\nK,3.5,58\nL,6.5,68' } },
+    cycle: { tip: 'Shows steps that repeat in a loop, such as the teaching-learning cycle. The first step sits at the top, and the arrows run clockwise. Best with three to eight short steps. Turn off “Show numbers” to hide the step numbers.', data: 'A heading in the first row, then one step per row, in order. No numbers needed.',
+      ex: { t: 'The teaching-learning cycle', s: 'Five stages, clockwise from the top', src: 'Source: adapted from the teaching-learning cycle in genre-based pedagogy', d: 'Stage\nDeveloping the context\nModeling and deconstructing\nJoint construction\nIndependent construction\nLinking to other texts', pal: 'blues' } }
   };
   var ICONS = {
     line: '<path d="M3 22 L13 14 L22 17 L33 7 L45 10" fill="none" stroke-width="2.4"/><path d="M3 25 L14 22 L23 23 L34 18 L45 19" fill="none" stroke-width="2.4" opacity=".45"/>',
@@ -1130,9 +1213,10 @@ var CM = (function () {
     stackbar: '<rect x="3" y="4" width="16" height="6" stroke="none"/><rect x="20" y="4" width="22" height="6" stroke="none" opacity=".45"/><rect x="3" y="13" width="22" height="6" stroke="none"/><rect x="26" y="13" width="8" height="6" stroke="none" opacity=".45"/><rect x="3" y="22" width="10" height="6" stroke="none"/><rect x="14" y="22" width="12" height="6" stroke="none" opacity=".45"/>',
     dot: '<path d="M10 7H36M16 16H40M6 25H28" stroke-width="3" opacity=".25"/><circle cx="10" cy="7" r="3" stroke="none"/><circle cx="36" cy="7" r="3" stroke="none" opacity=".5"/><circle cx="16" cy="16" r="3" stroke="none"/><circle cx="40" cy="16" r="3" stroke="none" opacity=".5"/><circle cx="6" cy="25" r="3" stroke="none"/><circle cx="28" cy="25" r="3" stroke="none" opacity=".5"/>',
     arrow: '<g stroke-width="2"><path d="M8 7H30M14 16H40M6 25H24"/></g><circle cx="8" cy="7" r="2.6" stroke="none"/><circle cx="14" cy="16" r="2.6" stroke="none"/><circle cx="6" cy="25" r="2.6" stroke="none"/><path d="M30 3.5L36 7L30 10.5zM40 12.5L46 16L40 19.5zM24 21.5L30 25L24 28.5z" stroke="none"/>',
-    scatter: '<circle cx="8" cy="24" r="2.6" stroke="none"/><circle cx="14" cy="20" r="2.6" stroke="none"/><circle cx="19" cy="22" r="2.6" stroke="none"/><circle cx="24" cy="15" r="2.6" stroke="none"/><circle cx="30" cy="13" r="2.6" stroke="none"/><circle cx="35" cy="8" r="2.6" stroke="none"/><circle cx="41" cy="6" r="2.6" stroke="none"/><path d="M4 4V28H46" fill="none" stroke-width="1.2" opacity=".45"/>'
+    scatter: '<circle cx="8" cy="24" r="2.6" stroke="none"/><circle cx="14" cy="20" r="2.6" stroke="none"/><circle cx="19" cy="22" r="2.6" stroke="none"/><circle cx="24" cy="15" r="2.6" stroke="none"/><circle cx="30" cy="13" r="2.6" stroke="none"/><circle cx="35" cy="8" r="2.6" stroke="none"/><circle cx="41" cy="6" r="2.6" stroke="none"/><path d="M4 4V28H46" fill="none" stroke-width="1.2" opacity=".45"/>',
+    cycle: '<path d="M31 6.5Q38 7.5 40 12M40 20Q38 24.5 31 25.5M17 25.5Q10 24.5 8 20M8 12Q10 7.5 17 6.5" fill="none" stroke-width="1.2" opacity=".45"/><rect x="17" y="3" width="14" height="7" rx="1.5" stroke="none"/><rect x="34" y="12.5" width="12" height="7" rx="1.5" stroke="none" opacity=".45"/><rect x="17" y="22" width="14" height="7" rx="1.5" stroke="none"/><rect x="2" y="12.5" width="12" height="7" rx="1.5" stroke="none" opacity=".45"/>'
   };
-  var GOALS = { time: [], share: [], amount: [], relation: [] };
+  var GOALS = { time: [], share: [], amount: [], relation: [], process: [] };
   Object.keys(CM.TYPES).forEach(function (t) { GOALS[CM.TYPES[t].goal].push(t); });
 
   var st = { goal: 'time', type: 'line', size: 'wide', bg: 'white', pal: 'bright', basePal: 'bright', colorMap: {}, example: true, palAuto: true };
@@ -1256,7 +1340,7 @@ var CM = (function () {
   function loadExample() {
     var E = INFO[st.type].ex;
     setGrid(E.d.split('\n').map(function (l) { return l.split(','); }));
-    $('cm-title').value = E.t; $('cm-sub').value = E.s; $('cm-source').value = 'Source: example data, made up for this demo';
+    $('cm-title').value = E.t; $('cm-sub').value = E.s; $('cm-source').value = E.src || 'Source: example data, made up for this demo';
     autoFormat();
     $('cm-sort').checked = !!E.sort;
     if (st.palAuto) { st.pal = st.basePal = E.pal || 'bright'; drawPals(); }
@@ -1295,6 +1379,7 @@ var CM = (function () {
   /* your own colors: one picker per series or slice; the color follows the name */
   var swSig = '';
   function colorTargets(D) {
+    if (D && !D.error && st.type === 'cycle') return cycleSteps(D).map(function (l) { return { key: l, label: l }; });
     if (!D || D.error || !D.series.length) return [];
     var T = CM.TYPES[st.type], S = D.series.slice(0, T.max);
     if (/^(donut|pie|waffle)$/.test(st.type)) {
@@ -1307,6 +1392,7 @@ var CM = (function () {
     if (st.type === 'arrow') return [{ key: S[0].name, label: 'Arrows' }];
     return S.map(function (s) { return { key: s.name, label: s.name }; });
   }
+  function cycleSteps(D) { return D.labels.map(function (l) { return String(l == null ? '' : l).replace(/\s+/g, ' ').trim(); }).filter(Boolean).slice(0, 12); }
   function drawSwatches(D) {
     var t = colorTargets(D), dark = st.bg === 'dark';
     var sig = st.type + '|' + st.pal + '|' + st.bg + '|' + t.map(function (x) { return x.key; }).join('\u0001');
@@ -1351,8 +1437,10 @@ var CM = (function () {
   function render() {
     var r = opts(), D = r.D;
     var shape = '';
-    if (!D.error) shape = D.labels.length + ' row' + (D.labels.length === 1 ? '' : 's') + ' · ' + D.series.length + ' column' + (D.series.length === 1 ? '' : 's') + ' of numbers';
+    if (!D.error && st.type === 'cycle') { var nst = cycleSteps(D).length; shape = nst + ' step' + (nst === 1 ? '' : 's'); }
+    else if (!D.error) shape = D.labels.length + ' row' + (D.labels.length === 1 ? '' : 's') + ' · ' + D.series.length + ' column' + (D.series.length === 1 ? '' : 's') + ' of numbers';
     $('cm-shape').textContent = shape;
+    $('cm-hint').textContent = st.type === 'cycle' ? 'Hover over or tap a step to see what comes next.' : 'Hover over or tap the chart to check the numbers.';
     var out = CM.render(r.o);
     lastSvg = out.svg; lastTips = out.tips;
     $('cm-canvas').innerHTML = out.svg;
@@ -1363,7 +1451,8 @@ var CM = (function () {
     drawSwatches(D);
     var warn = [];
     if (out.note) warn.push(out.note);
-    if (!D.error && D.skipped.length) warn.push('Columns without numbers were left out: ' + D.skipped.join(', ') + '.');
+    if (!D.error && st.type === 'cycle') { if (D.series.length || D.skipped.length) warn.push('A cycle uses only the first column.'); }
+    else if (!D.error && D.skipped.length) warn.push('Columns without numbers were left out: ' + D.skipped.join(', ') + '.');
     $('cm-note').hidden = !warn.length; $('cm-note').textContent = warn.join(' ');
     $('cm-dlbtn').disabled = !!out.msg;
     $('cm-dim1').textContent = r.o.W + ' × ' + r.o.H + ' px';
