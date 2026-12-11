@@ -93,12 +93,12 @@
             </div>
 
             <div class="cm-pane" data-pane="data" hidden>
-              <p class="cm-h">1 · Your numbers <output id="cm-shape"></output></p>
+              <p class="cm-h"><span id="cm-dh">1 · Your numbers</span> <output id="cm-shape"></output></p>
               <div class="cm-sheetwrap" id="cm-sheetwrap">
                 <table class="cm-sheet" id="cm-sheet"></table>
               </div>
               <div class="cm-sheetbar">
-                <button type="button" class="cm-mini" id="cm-addrow"><span aria-hidden="true">+</span> Row</button>
+                <button type="button" class="cm-mini" id="cm-addrow"><span aria-hidden="true">+</span> <span id="cm-addrow-t">Row</span></button>
                 <button type="button" class="cm-mini" id="cm-addcol"><span aria-hidden="true">+</span> Column</button>
                 <button type="button" class="cm-mini ghost" id="cm-swap" title="Swap rows and columns"><span aria-hidden="true">⇄</span> Swap rows and columns</button>
               </div>
@@ -111,7 +111,7 @@
               </div>
               <p class="cm-filemsg" id="cm-msg" role="status" aria-live="polite" hidden></p>
 
-              <p class="cm-h">2 · Numbers look like</p>
+              <p class="cm-h" id="cm-fmth">2 · Numbers look like</p>
               <div class="cm-seg cm-fmt" id="cm-fmt" role="group" aria-label="Number format">
                 <button type="button" data-v="plain">1,250</button>
                 <button type="button" data-v="pct">45%</button>
@@ -123,7 +123,7 @@
                 <label><span class="cm-h">After</span><input type="text" id="cm-suffix" maxlength="12" placeholder="e.g.  hrs" autocomplete="off"></label>
               </div>
 
-              <p class="cm-h">3 · Words on the chart</p>
+              <p class="cm-h" id="cm-wordsh">3 · Words on the chart</p>
               <div class="cm-fields">
                 <label><span>Title</span><input type="text" id="cm-title" autocomplete="off" maxlength="140" placeholder="What does the chart show?"></label>
                 <label><span>Description <i>optional</i></span><input type="text" id="cm-sub" autocomplete="off" maxlength="220" placeholder="What was measured, and where"></label>
@@ -388,6 +388,10 @@
   .cm-sheet input::placeholder { color: var(--muted); opacity: .6; font-weight: 400; }
   .cm-pane .cm-sheet input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; background: var(--bg); position: relative; z-index: 2; }
   .cm-sheet td.x { width: 26px; text-align: center; }
+  .cm-sheet.cyc { width: 100%; }
+  .cm-sheet.cyc tr td { border-bottom: 1px solid var(--line); border-right: 0; }
+  .cm-sheet.cyc tr:last-child td { border-bottom: 0; }
+  .cm-pane .cm-sheet.cyc td.lb input[type="text"] { width: 100%; }
   .cm-app .cm-sheet button { width: 24px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: .9375rem; line-height: 1; opacity: 0; }
   .cm-sheet tr:hover button, .cm-sheet tr.xrow button, .cm-sheet button:focus-visible { opacity: 1; }
   .cm-sheet tr.xrow button { opacity: .5; }
@@ -1193,8 +1197,8 @@ var CM = (function () {
       ex: { t: 'Every class improved its reading speed', s: 'Words per minute, start and end of term', d: 'Class,Start,End\nLevel 1,82,104\nLevel 2,95,121\nLevel 3,110,128\nLevel 4,124,139\nLevel 5,131,152', sort: false } },
     scatter: { tip: 'Shows whether two numbers move together. One dot per case. Add a third number column to size the dots. Numbers on the chart become names.', data: 'Cases in rows: name, x number, y number, and an optional size.',
       ex: { t: 'More reading, larger vocabulary', s: 'Each dot is one student', d: 'Student,Hours of reading per week,Vocabulary score\nA,1,42\nB,2,48\nC,2.5,55\nD,3,51\nE,4,63\nF,4.5,60\nG,5,70\nH,6,72\nI,7,79\nJ,8,83\nK,3.5,58\nL,6.5,68' } },
-    cycle: { tip: 'Shows steps that repeat in a loop, such as the teaching-learning cycle. The first step sits at the top, and the arrows run clockwise. Best with three to eight short steps. Turn off “Show numbers” to hide the step numbers.', data: 'A heading in the first row, then one step per row, in order. No numbers needed.',
-      ex: { t: 'The teaching-learning cycle', s: 'Five stages, clockwise from the top', src: 'Source: adapted from the teaching-learning cycle in genre-based pedagogy', d: 'Stage\nDeveloping the context\nModeling and deconstructing\nJoint construction\nIndependent construction\nLinking to other texts', pal: 'blues' } }
+    cycle: { tip: 'Shows steps that repeat in a loop, such as the teaching-learning cycle. The first step sits at the top, and the arrows run clockwise. Best with three to eight short steps. Turn off “Show numbers” to hide the step numbers.', data: 'One step per row, in order, starting with the step at the top. No numbers needed.',
+      ex: { t: 'The teaching-learning cycle', s: 'Five stages, clockwise from the top', src: 'Source: adapted from the teaching-learning cycle in genre-based pedagogy', d: 'Developing the context\nModeling and deconstructing\nJoint construction\nIndependent construction\nLinking to other texts', pal: 'blues' } }
   };
   var ICONS = {
     line: '<path d="M3 22 L13 14 L22 17 L33 7 L45 10" fill="none" stroke-width="2.4"/><path d="M3 25 L14 22 L23 23 L34 18 L45 19" fill="none" stroke-width="2.4" opacity=".45"/>',
@@ -1247,7 +1251,7 @@ var CM = (function () {
   $('cm-types').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setType(b.dataset.type); });
   function setType(t) {
     st.type = t; st.goal = CM.TYPES[t].goal;
-    drawGoals(); drawTypes();
+    drawGoals(); drawTypes(); drawSheet();
     if (st.example) loadExample(); else render();
   }
 
@@ -1264,6 +1268,22 @@ var CM = (function () {
     drawSheet();
   }
   function drawSheet() {
+    var cyc = st.type === 'cycle';
+    $('cm-dh').textContent = cyc ? '1 · Your steps' : '1 · Your numbers';
+    $('cm-addrow-t').textContent = cyc ? 'Step' : 'Row';
+    $('cm-addcol').hidden = $('cm-swap').hidden = $('cm-fmth').hidden = $('cm-fmt').hidden = cyc;
+    if (cyc) $('cm-custom').hidden = true; else $('cm-custom').hidden = st.fmt !== 'custom';
+    $('cm-wordsh').textContent = (cyc ? '2' : '3') + ' · Words on the chart';
+    $('cm-sheet').classList.toggle('cyc', cyc);
+    if (cyc) {
+      var hc = '';
+      grid.forEach(function (r, ri) {
+        hc += '<tr><td class="lb"><input type="text" data-r="' + ri + '" data-c="0" value="' + esc(r[0]) + '" placeholder="Step ' + (ri + 1) + '" aria-label="Step ' + (ri + 1) + '" autocomplete="off" spellcheck="false"></td>';
+        hc += '<td class="x"><button type="button" data-delrow="' + ri + '" aria-label="Delete step ' + (ri + 1) + '" title="Delete step"' + (grid.length <= 1 ? ' disabled' : '') + '>×</button></td></tr>';
+      });
+      $('cm-sheet').innerHTML = hc;
+      return;
+    }
     var w = grid[0].length, h = '';
     grid.forEach(function (r, ri) {
       h += '<tr>';
@@ -1427,6 +1447,8 @@ var CM = (function () {
   function schedule() { clearTimeout(tm); tm = setTimeout(render, 160); }
   function opts(extra) {
     var sz = SIZES[st.size], D = CM.parse(gridText());
+    // a cycle has no heading row: every row in the first column is a step
+    if (st.type === 'cycle') D = { labels: grid.map(function (r) { return r[0]; }), series: [], skipped: [], extra: grid.some(function (r) { return r.slice(1).some(function (c) { return String(c).trim(); }); }) };
     var FM = { plain: ['', ''], pct: ['', '%'], dollar: ['$', ''], custom: [$('cm-prefix').value, $('cm-suffix').value] }[st.fmt || 'plain'];
     var o = { type: st.type, data: D.error ? null : D, W: sz[0], H: sz[1], title: $('cm-title').value.trim(), sub: $('cm-sub').value.trim(), source: $('cm-source').value.trim(),
       prefix: FM[0], suffix: FM[1], pal: st.pal, basePal: st.basePal, colorMap: st.colorMap, div: $('cm-div').checked, bg: st.bg, scale: +$('cm-scale').value / 100,
@@ -1451,7 +1473,7 @@ var CM = (function () {
     drawSwatches(D);
     var warn = [];
     if (out.note) warn.push(out.note);
-    if (!D.error && st.type === 'cycle') { if (D.series.length || D.skipped.length) warn.push('A cycle uses only the first column.'); }
+    if (!D.error && st.type === 'cycle') { if (D.extra) warn.push('A cycle uses only the first column of your table.'); }
     else if (!D.error && D.skipped.length) warn.push('Columns without numbers were left out: ' + D.skipped.join(', ') + '.');
     $('cm-note').hidden = !warn.length; $('cm-note').textContent = warn.join(' ');
     $('cm-dlbtn').disabled = !!out.msg;
