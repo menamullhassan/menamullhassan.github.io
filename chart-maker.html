@@ -102,7 +102,7 @@
                 <button type="button" class="cm-mini" id="cm-addcol"><span aria-hidden="true">+</span> Column</button>
                 <button type="button" class="cm-mini ghost" id="cm-swap" title="Swap rows and columns"><span aria-hidden="true">⇄</span> Swap rows and columns</button>
               </div>
-              <p class="cm-note">Click a cell to type. To bring in a table from Excel or Google Sheets, copy it and paste it into any cell.</p>
+              <p class="cm-note" id="cm-sheetnote">Click a cell to type. To bring in a table from Excel or Google Sheets, copy it and paste it into any cell.</p>
               <div class="cm-row">
                 <button type="button" class="cm-btn" id="cm-upload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Open CSV file</button>
                 <input type="file" id="cm-file" accept=".csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values" hidden>
@@ -388,7 +388,17 @@
   .cm-sheet input::placeholder { color: var(--muted); opacity: .6; font-weight: 400; }
   .cm-pane .cm-sheet input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; background: var(--bg); position: relative; z-index: 2; }
   .cm-sheet td.x { width: 26px; text-align: center; }
-  .cm-sheet tr.lv th { font-size: .6875rem; font-weight: 500; color: var(--muted); text-align: left; padding: 6px 10px 4px; border-bottom: 1px solid var(--line); background: transparent; }
+  .cm-sheet.tr { width: 100%; table-layout: fixed; }
+  .cm-sheet .ol-cell { padding: 0; }
+  .cm-sheet .ol { display: flex; align-items: center; gap: 2px; padding: 0 0 0 4px; }
+  .cm-sheet .ol-b { flex: none; width: 24px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 1.05rem; line-height: 1; cursor: pointer; }
+  .cm-sheet .ol-b:hover:not(:disabled) { background: var(--line); color: var(--ink); }
+  .cm-sheet .ol-b:disabled { opacity: .25; cursor: default; }
+  .cm-sheet .ol-in { flex: 1; min-width: 0; display: flex; align-items: center; padding-left: calc(var(--lv) * 18px); position: relative; }
+  .cm-sheet .ol-in::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--muted); margin: 0 2px 0 6px; }
+  .cm-sheet .ol.top .ol-in::before { width: 8px; height: 8px; border-radius: 2px; background: var(--ink); border-color: var(--ink); }
+  .cm-pane .cm-sheet .ol-in input[type="text"] { flex: 1; min-width: 0; width: auto; }
+  .cm-sheet .ol.top input { font-weight: 600; }
   .cm-sheet.cyc { width: 100%; }
   .cm-sheet.vn { width: 100%; table-layout: fixed; }
   .cm-sheet.tr tr td { border-bottom: 1px solid var(--line); }
@@ -402,6 +412,8 @@
   .cm-sheet tr.xrow button { opacity: .5; }
   .cm-sheet tr.xrow button:hover, .cm-sheet button:hover { opacity: 1; color: var(--ink); box-shadow: var(--neu-out-sm); }
   .cm-sheet button:disabled { visibility: hidden; }
+  .cm-app .cm-sheet .ol-b { width: 22px; height: 28px; opacity: .75; font-size: 1.05rem; flex: none; }
+  .cm-app .cm-sheet .ol-b:disabled { visibility: visible; opacity: .18; box-shadow: none; }
   .cm-sheetbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
   .cm-app .cm-sheetbar .cm-mini.ghost { padding: 0 6px; }
   .cm-app .cm-mini { height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--bg); color: var(--ink); box-shadow: var(--neu-out-sm); font-size: .8125rem; font-weight: 600; }
@@ -1253,8 +1265,8 @@ var CM = (function () {
     function tree() {
       note = '';
       var T0 = treeParse(D && D.rows ? D.rows : []), roots = T0.roots, count = T0.count, maxD = T0.maxD;
-      if (!count) return finish('Add the main idea in the first column, then its branches in the next columns.');
-      if (count < 2 || maxD === 0) return finish('Add at least one branch in the second column, next to the main idea.');
+      if (!count) return finish('Type the main idea on the first line, then its branches below it.');
+      if (count < 2 || maxD === 0) return finish('Add a branch: type it on a new line, then press › to put it under the main idea.');
       if (maxD > 6) note = 'A tree shows up to seven levels; deeper items are listed under level seven.';
       var Bx = Math.min(3, Math.max(1, maxD));       // levels drawn as boxes; deeper levels are listed as text
       var Ct = pick(roots.length > 1 ? roots.map(function (r) { return r.name; }) : (roots[0].kids.length ? roots[0].kids.map(function (r) { return r.name; }) : [roots[0].name]));
@@ -1437,7 +1449,7 @@ var CM = (function () {
       ex: { t: 'The teaching-learning cycle', s: 'Five stages, clockwise from the top', src: 'Source: adapted from the teaching-learning cycle in genre-based pedagogy', d: 'Developing the context\nModeling and deconstructing\nJoint construction\nIndependent construction\nLinking to other texts', pal: 'blues' } },
     venn: { tip: 'Shows what two or three groups share and what sets each one apart. Best with a few short items in each part. With three circles, the Square or 4:3 size gives the items more room.', data: 'One column per circle, with its name in the first row and its items below. Anything you type in more than one column goes in the overlap.',
       ex: { t: 'What listening and reading share', s: 'Anything in both lists goes in the middle', d: 'Listening,Reading\nSounds,Print\nReal time,Own pace\nInput,Input\nVocabulary,Vocabulary', pal: 'bright' } },
-    tree: { tip: 'Shows how a main idea breaks into parts, and those parts into smaller ones, from left to right. The first levels are drawn as boxes and the deepest ones as lists. Long trees fit best at the Tall size.', data: 'One item per row. Put each item in the column for its level: the main idea in the first column, its branches in the second, and so on. Leave the cells to the left empty to stay under the same parent. Words in parentheses, like “Affect (emotions felt)”, go on a second line inside a box.',
+    tree: { tip: 'Shows how a main idea breaks into parts, and those parts into smaller ones, from left to right. The first levels are drawn as boxes and the deepest ones as lists. Long trees fit best at the Tall size.', data: 'One item per line, with the main idea first. Press › (or Tab) to put an item under the one above it, and ‹ (or Shift+Tab) to move it back out. Words in parentheses, like “Affect (emotions felt)”, go on a second line inside a box.',
       ex: { t: 'The four language skills', s: 'Two ways of using a language', d: 'Language skills\n,Receptive (taking in)\n,,Listening\n,,Reading\n,Productive (putting out)\n,,Speaking\n,,Writing', pal: 'bright' } }
   };
   var ICONS = {
@@ -1492,6 +1504,7 @@ var CM = (function () {
   });
   $('cm-types').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setType(b.dataset.type); });
   function setType(t) {
+    if (t === 'tree' && st.type !== 'tree') st.outline = null;
     st.type = t; st.goal = CM.TYPES[t].goal;
     drawGoals(); drawTypes(); drawSheet();
     if (st.example) loadExample(); else render();
@@ -1501,6 +1514,7 @@ var CM = (function () {
   var grid = [];
   function gridText() { return grid.map(function (r) { return r.join('\t'); }).join('\n'); }
   function setGrid(rows) {
+    st.outline = null;
     grid = rows.map(function (r) { return r.map(function (c) { return String(c == null ? '' : c); }); });
     if (!grid.length) grid = [['Label', 'Value'], ['', '']];
     var w = Math.max.apply(null, grid.map(function (r) { return r.length; }));
@@ -1513,8 +1527,8 @@ var CM = (function () {
     var cyc = st.type === 'cycle';
     var vn = st.type === 'venn', tr = st.type === 'tree', noNum = cyc || vn || tr;
     $('cm-dh').textContent = cyc ? '1 · Your steps' : vn ? '1 · Your circles' : tr ? '1 · Your items' : '1 · Your numbers';
-    $('cm-addrow-t').textContent = cyc ? 'Step' : 'Row';
-    $('cm-addcol').hidden = cyc || (vn && grid[0].length >= 3) || (tr && grid[0].length >= 7);
+    $('cm-addrow-t').textContent = cyc ? 'Step' : tr ? 'Item' : 'Row';
+    $('cm-addcol').hidden = cyc || tr || (vn && grid[0].length >= 3);
     $('cm-swap').hidden = $('cm-fmth').hidden = $('cm-fmt').hidden = noNum;
     if (noNum) $('cm-custom').hidden = true; else $('cm-custom').hidden = st.fmt !== 'custom';
     $('cm-wordsh').textContent = (noNum ? '2' : '3') + ' · Words on the chart';
@@ -1525,6 +1539,21 @@ var CM = (function () {
     ['cm-legend', 'cm-grid', 'cm-div', 'cm-zero', 'cm-sort'].forEach(function (id) { $(id).closest('label').hidden = noNum; });
     $('cm-values').closest('label').hidden = vn || tr;
     $('cm-values').nextElementSibling.textContent = cyc ? 'Show step numbers' : 'Show numbers';
+    $('cm-sheetnote').textContent = tr ? 'One item per line, with the main idea first. Press › to put an item under the one above it, and ‹ to move it back out (or use Tab and Shift+Tab). You can also paste an indented list or a table from Excel.' : 'Click a cell to type. To bring in a table from Excel or Google Sheets, copy it and paste it into any cell.';
+    if (tr) {
+      if (!st.outline) st.outline = outlineFromGrid(grid);
+      var OL = st.outline, ho = '';
+      OL.forEach(function (it, i) {
+        var canIn = i > 0 && it.lv <= OL[i - 1].lv, canOut = it.lv > 0;
+        ho += '<tr><td class="ol-cell"><div class="ol' + (it.lv === 0 ? ' top' : '') + '" style="--lv:' + it.lv + '">'
+          + '<button type="button" class="ol-b" data-out="' + i + '" aria-label="Move out one level" title="Move out (Shift+Tab)"' + (canOut ? '' : ' disabled') + '>‹</button>'
+          + '<button type="button" class="ol-b" data-in="' + i + '" aria-label="Move under the item above" title="Move under the item above (Tab)"' + (canIn ? '' : ' disabled') + '>›</button>'
+          + '<span class="ol-in"><input type="text" data-o="' + i + '" value="' + esc(it.t) + '" placeholder="' + (i === 0 ? 'Main idea' : it.lv === 1 ? 'Branch' : 'Smaller part') + '" aria-label="' + (it.lv === 0 ? 'Main idea' : 'Level ' + (it.lv + 1) + ' item') + ', line ' + (i + 1) + '" autocomplete="off" spellcheck="false"></span>'
+          + '</div></td><td class="x"><button type="button" data-odel="' + i + '" aria-label="Delete line ' + (i + 1) + '" title="Delete"' + (OL.length <= 1 ? ' disabled' : '') + '>×</button></td></tr>';
+      });
+      $('cm-sheet').innerHTML = ho;
+      return;
+    }
     if (cyc) {
       var hc = '';
       grid.forEach(function (r, ri) {
@@ -1535,7 +1564,6 @@ var CM = (function () {
       return;
     }
     var w = grid[0].length, h = '';
-    if (tr) h += '<tr class="lv">' + grid[0].map(function (_, ci) { return '<th scope="col">' + (ci ? 'Level ' + (ci + 1) : 'Main idea') + '</th>'; }).join('') + '<th></th></tr>';
     grid.forEach(function (r, ri) {
       h += '<tr>';
       r.forEach(function (c, ci) {
@@ -1554,11 +1582,11 @@ var CM = (function () {
   }
   function cellInput(r, c) { return $('cm-sheet').querySelector('input[data-r="' + r + '"][data-c="' + c + '"]'); }
   $('cm-sheet').addEventListener('input', function (e) {
-    var t = e.target; if (!t.dataset.r) return;
+    var t = e.target; if (st.type === 'tree' || !t.dataset.r) return;
     grid[+t.dataset.r][+t.dataset.c] = t.value; st.example = false; schedule();
   });
   $('cm-sheet').addEventListener('keydown', function (e) {
-    var t = e.target; if (!t.dataset.r) return;
+    var t = e.target; if (st.type === 'tree' || !t.dataset.r) return;
     var r = +t.dataset.r, c = +t.dataset.c, n = null;
     if (e.key === 'Enter' || (e.key === 'ArrowDown')) {
       e.preventDefault();
@@ -1569,7 +1597,7 @@ var CM = (function () {
   });
   // paste a block from a spreadsheet into any cell
   $('cm-sheet').addEventListener('paste', function (e) {
-    var t = e.target; if (!t.dataset.r) return;
+    var t = e.target; if (st.type === 'tree' || !t.dataset.r) return;
     var txt = (e.clipboardData || window.clipboardData).getData('text');
     if (!/[\t\n]/.test(txt.replace(/\n+$/, ''))) return;
     e.preventDefault();
@@ -1585,18 +1613,103 @@ var CM = (function () {
     st.example = false; autoFormat(); msg('Pasted ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + '.'); render();
   });
   $('cm-sheet').addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (!b || b.disabled) return;
+    var b = e.target.closest('button'); if (st.type === 'tree' || !b || b.disabled) return;
     if (b.dataset.delrow) grid.splice(+b.dataset.delrow, 1);
     else if (b.dataset.delcol) grid.forEach(function (r) { r.splice(+b.dataset.delcol, 1); });
     st.example = false; drawSheet(); render();
   });
-  $('cm-addrow').addEventListener('click', function () { grid.push(grid[0].map(function () { return ''; })); drawSheet(); var n = cellInput(grid.length - 1, 0); n.focus(); n.scrollIntoView({ block: 'nearest' }); });
+  $('cm-addrow').addEventListener('click', function () { if (st.type === 'tree') return olAdd(); grid.push(grid[0].map(function () { return ''; })); drawSheet(); var n = cellInput(grid.length - 1, 0); n.focus(); n.scrollIntoView({ block: 'nearest' }); });
   $('cm-addcol').addEventListener('click', function () { grid.forEach(function (r) { r.push(''); }); drawSheet(); var n = cellInput(0, grid[0].length - 1); n.focus(); $('cm-sheetwrap').scrollLeft = 1e5; });
   $('cm-swap').addEventListener('click', function () { var g = grid[0].map(function (_, c) { return grid.map(function (r) { return r[c]; }); }); setGrid(g); st.example = false; render(); });
   $('cm-clear').addEventListener('click', function () {
     setGrid([['', ''], ['', ''], ['', ''], ['', '']]); st.example = false;
     $('cm-title').value = ''; $('cm-sub').value = ''; $('cm-source').value = ''; setFmt('plain');
-    msg(''); render(); cellInput(0, 0).focus();
+    msg(''); render(); if (st.type === 'tree') olFocus(0); else cellInput(0, 0).focus();
+  });
+
+  /* ---------- tree diagrams: an outline instead of a grid ---------- */
+  function outlineFromGrid(g) {
+    var rows = g.map(function (r) { return r.map(function (c) { return String(c == null ? '' : c).trim(); }); });
+    var filled = rows.filter(function (r) { return r.some(Boolean); });
+    if (!filled.length) return [{ lv: 0, t: '' }, { lv: 1, t: '' }, { lv: 1, t: '' }];
+    var out = [];
+    if (filled.every(function (r) { return r.filter(Boolean).length === 1; })) {
+      filled.forEach(function (r) { var lv = r.findIndex(Boolean); if (out.length) lv = Math.min(lv, out[out.length - 1].lv + 1); else lv = 0; out.push({ lv: lv, t: r[lv] || r.filter(Boolean)[0] }); });
+      return out;
+    }
+    var T = CM.treeParse(rows), walk = function (n, d) { out.push({ lv: d, t: n.name }); n.kids.forEach(function (c) { walk(c, d + 1); }); };
+    T.roots.forEach(function (r) { walk(r, 0); });
+    return out.length ? out : [{ lv: 0, t: '' }];
+  }
+  function olSync() {
+    var OL = st.outline, w = Math.max(2, Math.max.apply(null, OL.map(function (it) { return it.lv; })) + 1);
+    grid = OL.map(function (it) { var r = []; for (var c = 0; c < w; c++) r.push(''); r[it.lv] = it.t; return r; });
+    st.example = false;
+  }
+  function olFocus(i, sel) { var n = $('cm-sheet').querySelector('input[data-o="' + i + '"]'); if (n) { n.focus(); if (sel) n.select(); else n.setSelectionRange(n.value.length, n.value.length); n.scrollIntoView({ block: 'nearest' }); } }
+  function olEnd(i) { var OL = st.outline, j = i + 1; while (j < OL.length && OL[j].lv > OL[i].lv) j++; return j; }
+  function olShift(i, dir) {
+    var OL = st.outline, it = OL[i]; if (!it) return;
+    if (dir > 0 && !(i > 0 && it.lv <= OL[i - 1].lv)) return;
+    if (dir < 0 && it.lv === 0) return;
+    var end = olEnd(i);
+    for (var j = i; j < end; j++) OL[j].lv += dir;
+    olSync(); drawSheet(); render(); olFocus(i);
+  }
+  function olAdd(after) {
+    var OL = st.outline, at = after == null ? OL.length : after + 1, lv = after == null ? (OL.length > 1 ? OL[OL.length - 1].lv : 1) : OL[after].lv;
+    if (after != null && OL[after + 1] && OL[after + 1].lv > lv) lv = OL[after + 1].lv;
+    if (!OL.length) lv = 0;
+    OL.splice(at, 0, { lv: lv, t: '' }); olSync(); drawSheet(); render(); olFocus(at);
+  }
+  $('cm-sheet').addEventListener('input', function (e) {
+    var t = e.target; if (st.type !== 'tree' || t.dataset.o == null) return;
+    st.outline[+t.dataset.o].t = t.value; olSync(); schedule();
+  });
+  $('cm-sheet').addEventListener('keydown', function (e) {
+    var t = e.target; if (st.type !== 'tree' || t.dataset.o == null) return;
+    var i = +t.dataset.o, OL = st.outline;
+    if (e.key === 'Tab') { e.preventDefault(); olShift(i, e.shiftKey ? -1 : 1); }
+    else if (e.key === 'Enter') { e.preventDefault(); olAdd(i); }
+    else if (e.key === 'Backspace' && !t.value && OL.length > 1 && i > 0) {
+      e.preventDefault(); var end = olEnd(i); for (var j = i + 1; j < end; j++) OL[j].lv--; OL.splice(i, 1); olSync(); drawSheet(); render(); olFocus(i - 1);
+    }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); olFocus(i + 1, true); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); olFocus(i - 1, true); }
+  });
+  $('cm-sheet').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (st.type !== 'tree' || !b || b.disabled) return;
+    if (b.dataset.in != null) olShift(+b.dataset.in, 1);
+    else if (b.dataset.out != null) olShift(+b.dataset.out, -1);
+    else if (b.dataset.odel != null) {
+      var OL = st.outline, i = +b.dataset.odel, end = olEnd(i);
+      for (var j = i + 1; j < end; j++) OL[j].lv--;
+      OL.splice(i, 1); if (OL.length && OL[0].lv) OL.forEach(function (it, q) { it.lv = Math.max(0, it.lv - 1); });
+      for (var q = 1; q < OL.length; q++) OL[q].lv = Math.min(OL[q].lv, OL[q - 1].lv + 1);
+      olSync(); drawSheet(); render(); olFocus(Math.min(i, OL.length - 1));
+    }
+  });
+  // paste an indented list (from Word, Google Docs or a text file) or a table from Excel
+  $('cm-sheet').addEventListener('paste', function (e) {
+    var t = e.target; if (st.type !== 'tree' || t.dataset.o == null) return;
+    var txt = (e.clipboardData || window.clipboardData).getData('text').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+    if (txt.indexOf('\n') < 0) return;
+    e.preventDefault();
+    var lines = txt.split('\n').filter(function (l) { return l.trim(); }), add;
+    if (lines.some(function (l) { return /\S\t+\S/.test(l); })) add = outlineFromGrid(CM.cells(txt));
+    else {
+      var ind = lines.map(function (l) { var m = /^[ \t]*/.exec(l)[0]; return m.replace(/\t/g, '    ').length; });
+      var steps = ind.filter(function (v, q, a) { return a.indexOf(v) === q; }).sort(function (a, b) { return a - b; });
+      add = lines.map(function (l, q) { return { lv: steps.indexOf(ind[q]), t: l.trim().replace(/^([-–•*◦▪]|\d+[.)])\s+/, '') }; });
+      add.forEach(function (it, q) { if (q) it.lv = Math.min(it.lv, add[q - 1].lv + 1); else it.lv = 0; });
+    }
+    var OL = st.outline, i = +t.dataset.o, base = OL[i].lv, replace = !OL[i].t;
+    if (OL.every(function (it) { return !it.t; })) { OL.length = 0; base = 0; i = 0; replace = false; }
+    add.forEach(function (it) { it.lv += base; });
+    OL.splice.apply(OL, [replace ? i : (OL.length ? olEnd(i) : 0), replace ? 1 : 0].concat(add));
+    if (OL[0].lv) OL.forEach(function (it) { it.lv = Math.max(0, it.lv - OL[0].lv); });
+    for (var q = 1; q < OL.length; q++) OL[q].lv = Math.min(OL[q].lv, OL[q - 1].lv + 1);
+    olSync(); drawSheet(); msg('Pasted ' + add.length + ' item' + (add.length === 1 ? '' : 's') + '.'); render();
   });
 
   /* number format */
