@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Chart Maker | M Enam Ull Hassan</title>
 <link rel="canonical" href="https://enamhassan.com/chart-maker.html">
-<meta name="description" content="Make a clear chart from your own numbers. Choose what you want to show, pick from 19 chart types (including cycle and Venn diagrams) with advice for each, and download a PNG or SVG.">
+<meta name="description" content="Make a clear chart from your own numbers. Choose what you want to show, pick from 20 chart types (including cycle, Venn and tree diagrams) with advice for each, and download a PNG or SVG.">
 <script>
   (function () {
     var d = document.documentElement;
@@ -85,7 +85,7 @@
                 <button type="button" class="cm-opt" data-goal="share"><b>Parts of a whole</b><small>Shares, percentages, survey answers</small></button>
                 <button type="button" class="cm-opt" data-goal="amount"><b>Compare amounts</b><small>How much each group has</small></button>
                 <button type="button" class="cm-opt" data-goal="relation"><b>A relationship</b><small>Does one number rise with another?</small></button>
-                <button type="button" class="cm-opt" data-goal="process"><b>A diagram</b><small>Cycles and overlaps, no numbers needed</small></button>
+                <button type="button" class="cm-opt" data-goal="process"><b>A diagram</b><small>Cycles, overlaps and trees, no numbers needed</small></button>
               </div>
               <p class="cm-h">Chart type</p>
               <div class="cm-types" id="cm-types"></div>
@@ -388,8 +388,11 @@
   .cm-sheet input::placeholder { color: var(--muted); opacity: .6; font-weight: 400; }
   .cm-pane .cm-sheet input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; background: var(--bg); position: relative; z-index: 2; }
   .cm-sheet td.x { width: 26px; text-align: center; }
+  .cm-sheet tr.lv th { font-size: .6875rem; font-weight: 500; color: var(--muted); text-align: left; padding: 6px 10px 4px; border-bottom: 1px solid var(--line); background: transparent; }
   .cm-sheet.cyc { width: 100%; }
   .cm-sheet.vn { width: 100%; table-layout: fixed; }
+  .cm-sheet.tr tr td { border-bottom: 1px solid var(--line); }
+  .cm-sheet.tr tr:last-child td { border-bottom: 0; }
   .cm-pane .cm-sheet.vn td input[type="text"] { width: 100%; }
   .cm-sheet.cyc tr td { border-bottom: 1px solid var(--line); border-right: 0; }
   .cm-sheet.cyc tr:last-child td { border-bottom: 0; }
@@ -459,6 +462,27 @@ var CM = (function () {
     var v = parseFloat(t);
     return neg ? -v : v;
   }
+  // a tree from table rows: each column is a level; empty cells on the left keep the parent from the row above
+  function treeParse(rows) {
+    var roots = [], prev = [], count = 0, maxD = 0;
+    rows.forEach(function (r) {
+      var cells = r.map(function (c) { return String(c == null ? '' : c).replace(/\s+/g, ' ').trim(); });
+      var last = -1; cells.forEach(function (c, q) { if (c) last = q; });
+      if (last < 0) return;
+      var colv = [];
+      for (var q = 0; q <= last; q++) colv[q] = cells[q] || (q < last ? prev[q] || '' : '');
+      var path = colv.filter(Boolean);
+      prev = colv;
+      var list = roots, node = null;
+      path.forEach(function (nm, d) {
+        node = null;
+        for (var z = 0; z < list.length; z++) if (list[z].name === nm) { node = list[z]; break; }
+        if (!node) { node = { name: nm, kids: [], d: d }; list.push(node); count++; }
+        maxD = Math.max(maxD, d); list = node.kids;
+      });
+    });
+    return { roots: roots, count: count, maxD: maxD };
+  }
   function parse(text) {
     var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return l.trim() !== ''; });
     if (!lines.length) return { error: 'empty' };
@@ -507,7 +531,7 @@ var CM = (function () {
     var lines = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').split('\n');
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
     if (!lines.length) return [];
-    var f = lines[0], d = f.indexOf('\t') > -1 ? '\t' : ((f.match(/;/g) || []).length > (f.match(/,/g) || []).length ? ';' : ',');
+    var f = lines[0], d = lines.some(function (l) { return l.indexOf('\t') > -1; }) ? '\t' : ((f.match(/;/g) || []).length > (f.match(/,/g) || []).length ? ';' : ',');
     if (lines.length === 1 && f.indexOf('\t') < 0 && d === ',' && !/,/.test(f)) return [[f.trim()]];
     var rows = lines.map(function (l) { return splitLine(l, d); });
     var w = Math.max.apply(null, rows.map(function (r) { return r.length; }));
@@ -589,7 +613,8 @@ var CM = (function () {
     arrow:    { goal: 'amount', name: 'Arrow plot', need: 2, max: 2 },
     scatter:  { goal: 'relation', name: 'Scatter', need: 2, max: 3 },
     cycle:    { goal: 'process', name: 'Cycle', need: 0, max: 0 },
-    venn:     { goal: 'process', name: 'Venn diagram', need: 0, max: 0 }
+    venn:     { goal: 'process', name: 'Venn diagram', need: 0, max: 0 },
+    tree:     { goal: 'process', name: 'Tree diagram', need: 0, max: 0 }
   };
 
   /* ---------- render ---------- */
@@ -628,6 +653,7 @@ var CM = (function () {
     var P0 = { x: pad, y: y, w: W - 2 * pad, h: bottom - y };
     if (o.type === 'cycle') return cycle();
     if (o.type === 'venn') return venn();
+    if (o.type === 'tree') return tree();
     if (!D || !D.series || !D.series.length || !D.labels.length) return finish('Add some data to make a chart.');
     if (D.series.length < T.need) return finish(T.name + ' charts need ' + T.need + ' number columns.' + (o.type === 'slope' || o.type === 'arrow' ? ' One for the start and one for the end.' : ''));
 
@@ -1223,6 +1249,100 @@ var CM = (function () {
       return finish(null);
     }
 
+    // tree diagram: a main idea that branches out, left to right; each column of the table is one level
+    function tree() {
+      note = '';
+      var T0 = treeParse(D && D.rows ? D.rows : []), roots = T0.roots, count = T0.count, maxD = T0.maxD;
+      if (!count) return finish('Add the main idea in the first column, then its branches in the next columns.');
+      if (count < 2 || maxD === 0) return finish('Add at least one branch in the second column, next to the main idea.');
+      if (maxD > 6) note = 'A tree shows up to seven levels; deeper items are listed under level seven.';
+      var Bx = Math.min(3, Math.max(1, maxD));       // levels drawn as boxes; deeper levels are listed as text
+      var Ct = pick(roots.length > 1 ? roots.map(function (r) { return r.name; }) : (roots[0].kids.length ? roots[0].kids.map(function (r) { return r.name; }) : [roots[0].name]));
+      var fs = 20 * k, fsS = fs * 0.82, fsT = fs * 0.86, padX = fs * 0.9, padY = fs * 0.55, rowH = fsT * 1.75, hg = fs * 2.4, ind = fs * 1.4;
+      var split = function (t) { var m = /^(.*\S)\s+(\([^()]*\))$/.exec(t); return m ? [m[1], m[2]] : [t, '']; };
+      var colW = [], textW = 0, path2 = [];
+      var walk = function (n, d, br, par) {
+        n.br = br; n.par = par;
+        if (d < Bx) { var sp = split(n.name); n.t1 = sp[0]; n.t2 = sp[1]; n.bw = Math.max(tw(n.t1, fs, 600), n.t2 ? tw(n.t2, fsS) : 0) + 2 * padX; n.bh = (n.t2 ? fs * 1.25 + fsS * 1.2 : fs * 1.3) + 2 * padY; colW[d] = Math.max(colW[d] || 0, n.bw); }
+        else textW = Math.max(textW, (d - Bx) * ind + tw(n.name, fsT, n.kids.length ? 600 : 400));
+        n.kids.forEach(function (c) { walk(c, d + 1, d === 0 && roots.length === 1 ? c : br, n); });
+      };
+      roots.forEach(function (r, q) { walk(r, 0, roots.length > 1 ? r : null, null); });
+      var flat = function (n, out2) { n.kids.forEach(function (c) { out2.push(c); flat(c, out2); }); return out2; };
+      var gapS = fs * 0.7, gapB = fs * 1.4;
+      var measure = function (n, d) {
+        if (d >= Bx - 1 && n.kids.length && d < Bx) { n.rows = flat(n, []); n.span = n.rows.length * rowH; }
+        else if (n.kids.length && d < Bx) { n.span = 0; n.kids.forEach(function (c, q) { measure(c, d + 1); n.span += c.H + (q ? (d === 0 ? gapB : gapS) : 0); }); }
+        else n.span = 0;
+        n.H = Math.max(n.bh, n.span);
+      };
+      roots.forEach(function (r) { measure(r, 0); });
+      var colX = [0]; for (var q = 1; q <= Bx; q++) colX[q] = colX[q - 1] + (colW[q - 1] || 0) + hg;
+      var totW = textW ? colX[Bx] + textW : colX[Bx] - hg, totH = 0;
+      roots.forEach(function (r, q) { totH += r.H + (q ? gapB * 1.5 : 0); });
+      var sc = Math.min(1.25, P0.w / totW, P0.h / totH);
+      if (fs * sc < 10 * k) return finish('Too many items to fit. Try the Tall size, shorter names, or fewer items.');
+      if (sc < 1) { /* fine: shrink everything together */ }
+      var ox = P0.x + (P0.w - totW * sc) / 2, oy = P0.y + (P0.h - totH * sc) / 2, lw = f1(1.4 * k / sc);
+      out.push('<g transform="translate(' + f1(ox) + ' ' + f1(oy) + ') scale(' + sc.toFixed(4) + ')">');
+      var lines = [], boxes = [], texts = [];
+      var crumb = function (n) { var a = []; for (var m = n; m; m = m.par) a.unshift(split(m.name)[0]); return a.join(' › '); };
+      var place = function (n, d, top) {
+        var cy;
+        if (n.rows) {
+          var t0 = top + (n.H - n.span) / 2; cy = top + n.H / 2;
+          var x0 = colX[d + 1], spineX = x0 - hg * 0.42;
+          lines.push('M' + f1(colX[d] + colW[d]) + ' ' + f1(cy) + 'H' + f1(spineX));
+          var rowY = {};
+          n.rows.forEach(function (c, q) { rowY[q] = t0 + q * rowH + rowH / 2; c.ry = rowY[q]; });
+          // brackets: one spine per parent, ticks to each child
+          var spines = [n].concat(n.rows.filter(function (c) { return c.kids.length; }));
+          spines.forEach(function (pn) {
+            var ks = pn.kids, sx = pn === n ? spineX : colX[d + 1] + (pn.d - Bx) * ind + ind * 0.3;
+            var y1 = pn === n ? ks[0].ry : pn.ry + fsT * 0.75, y2 = ks[ks.length - 1].ry;
+            if (pn === n) y1 = Math.min(y1, cy), y2 = Math.max(y2, cy);
+            lines.push('M' + f1(sx) + ' ' + f1(y1) + 'V' + f1(y2));
+            ks.forEach(function (c) { lines.push('M' + f1(sx) + ' ' + f1(c.ry) + 'H' + f1(colX[d + 1] + (c.d - Bx) * ind - fs * 0.3)); });
+          });
+          n.rows.forEach(function (c) {
+            texts.push('<g' + tip(crumb(c)) + '>'); var tx = colX[d + 1] + (c.d - Bx) * ind;
+            texts.push('<rect x="' + f1(tx) + '" y="' + f1(c.ry - rowH / 2) + '" width="' + f1(tw(c.name, fsT, 600) + 4) + '" height="' + f1(rowH) + '" fill="transparent"/>');
+            texts.push('<text x="' + f1(tx) + '" y="' + f1(c.ry) + '" font-size="' + f1(fsT) + '" dominant-baseline="central"' + (c.kids.length ? ' font-weight="600"' : '') + ' fill="' + ink + '">' + esc(c.name) + '</text></g>');
+          });
+        } else if (n.kids.length && d < Bx) {
+          var y = top + (n.H - n.span) / 2, cys = [];
+          n.kids.forEach(function (c, q) { if (q) y += d === 0 ? gapB : gapS; cys.push(place(c, d + 1, y)); y += c.H; });
+          cy = (cys[0] + cys[cys.length - 1]) / 2;
+          var sx2 = colX[d + 1] - hg / 2;
+          lines.push('M' + f1(colX[d] + colW[d]) + ' ' + f1(cy) + 'H' + f1(sx2));
+          lines.push('M' + f1(sx2) + ' ' + f1(Math.min(cys[0], cy)) + 'V' + f1(Math.max(cys[cys.length - 1], cy)));
+          cys.forEach(function (c) { lines.push('M' + f1(sx2) + ' ' + f1(c) + 'H' + f1(colX[d + 1])); });
+        } else cy = top + n.H / 2;
+        // the box itself, left-aligned in its column and as wide as the column
+        var bx = colX[d], bw = colW[d], by = cy - n.bh / 2, fill, tc, stroke = '';
+        var ci = n.br ? (roots.length > 1 ? roots.indexOf(n.br) : roots[0].kids.indexOf(n.br)) : 0, col = Ct[Math.max(0, ci)];
+        if (d === 0 && roots.length === 1) { fill = ink; tc = surf; }
+        else if (n.br === n) { fill = col; tc = textOn(col); }
+        else { fill = surf; tc = ink; stroke = ' stroke="' + col + '" stroke-width="' + f1(2 * k) + '"'; }
+        boxes.push('<g' + tip(crumb(n) + (n.kids.length ? '\n' + flat(n, []).length + ' item' + (flat(n, []).length === 1 ? '' : 's') + ' below' : '')) + '>');
+        if (stroke) boxes.push('<rect x="' + f1(bx) + '" y="' + f1(by) + '" width="' + f1(bw) + '" height="' + f1(n.bh) + '" rx="' + f1(6 * k) + '" fill="' + col + '" fill-opacity="' + (dark ? 0.24 : 0.14) + '"/><rect x="' + f1(bx) + '" y="' + f1(by) + '" width="' + f1(bw) + '" height="' + f1(n.bh) + '" rx="' + f1(6 * k) + '" fill="none"' + stroke + '/>');
+        else boxes.push('<rect x="' + f1(bx) + '" y="' + f1(by) + '" width="' + f1(bw) + '" height="' + f1(n.bh) + '" rx="' + f1(6 * k) + '" fill="' + fill + '"/>');
+        var mx = bx + bw / 2;
+        if (n.t2) {
+          boxes.push('<text x="' + f1(mx) + '" y="' + f1(cy - fsS * 0.62) + '" font-size="' + f1(fs) + '" font-weight="600" text-anchor="middle" dominant-baseline="central" fill="' + tc + '">' + esc(n.t1) + '</text>');
+          boxes.push('<text x="' + f1(mx) + '" y="' + f1(cy + fs * 0.62) + '" font-size="' + f1(fsS) + '" text-anchor="middle" dominant-baseline="central" fill="' + tc + '">' + esc(n.t2) + '</text>');
+        } else boxes.push('<text x="' + f1(mx) + '" y="' + f1(cy) + '" font-size="' + f1(fs) + '" font-weight="600" text-anchor="middle" dominant-baseline="central" fill="' + tc + '">' + esc(n.t1) + '</text>');
+        boxes.push('</g>');
+        return cy;
+      };
+      var top2 = 0;
+      roots.forEach(function (r, q) { if (q) top2 += gapB * 1.5; place(r, 0, top2); top2 += r.H; });
+      out.push('<path d="' + lines.join('') + '" fill="none" stroke="' + axis + '" stroke-width="' + lw + '" stroke-linecap="square"/>');
+      out.push(boxes.join('') + texts.join(''));
+      out.push('</g>');
+      return finish(null);
+    }
+
     function finish(msg) {
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" font-family="' + FONT.replace(/"/g, '&quot;') + '">' + (o.fontCss ? '<style>' + o.fontCss + '</style>' : '') + out.join('') + '</svg>';
       return { svg: svg, msg: msg, note: msg ? '' : note, tips: tips };
@@ -1268,7 +1388,7 @@ var CM = (function () {
     }
   }
 
-  return { parse: parse, cells: cells, transpose: transpose, render: render, TYPES: TYPES, PALS: PALS, colorsFor: colorsFor };
+  return { parse: parse, treeParse: treeParse, cells: cells, transpose: transpose, render: render, TYPES: TYPES, PALS: PALS, colorsFor: colorsFor };
 })();
 </script>
 <script>
@@ -1316,7 +1436,9 @@ var CM = (function () {
     cycle: { tip: 'Shows steps that repeat in a loop, such as the teaching-learning cycle. The first step sits at the top, and the arrows run clockwise. Best with three to eight short steps. Turn off “Show step numbers” in Style to hide the numbers.', data: 'One step per row, in order, starting with the step at the top. No numbers needed.',
       ex: { t: 'The teaching-learning cycle', s: 'Five stages, clockwise from the top', src: 'Source: adapted from the teaching-learning cycle in genre-based pedagogy', d: 'Developing the context\nModeling and deconstructing\nJoint construction\nIndependent construction\nLinking to other texts', pal: 'blues' } },
     venn: { tip: 'Shows what two or three groups share and what sets each one apart. Best with a few short items in each part. With three circles, the Square or 4:3 size gives the items more room.', data: 'One column per circle, with its name in the first row and its items below. Anything you type in more than one column goes in the overlap.',
-      ex: { t: 'What listening and reading share', s: 'Anything in both lists goes in the middle', d: 'Listening,Reading\nSounds,Print\nReal time,Own pace\nInput,Input\nVocabulary,Vocabulary', pal: 'bright' } }
+      ex: { t: 'What listening and reading share', s: 'Anything in both lists goes in the middle', d: 'Listening,Reading\nSounds,Print\nReal time,Own pace\nInput,Input\nVocabulary,Vocabulary', pal: 'bright' } },
+    tree: { tip: 'Shows how a main idea breaks into parts, and those parts into smaller ones, from left to right. The first levels are drawn as boxes and the deepest ones as lists. Long trees fit best at the Tall size.', data: 'One item per row. Put each item in the column for its level: the main idea in the first column, its branches in the second, and so on. Leave the cells to the left empty to stay under the same parent. Words in parentheses, like “Affect (emotions felt)”, go on a second line inside a box.',
+      ex: { t: 'The four language skills', s: 'Two ways of using a language', d: 'Language skills\n,Receptive (taking in)\n,,Listening\n,,Reading\n,Productive (putting out)\n,,Speaking\n,,Writing', pal: 'bright' } }
   };
   var ICONS = {
     line: '<path d="M3 22 L13 14 L22 17 L33 7 L45 10" fill="none" stroke-width="2.4"/><path d="M3 25 L14 22 L23 23 L34 18 L45 19" fill="none" stroke-width="2.4" opacity=".45"/>',
@@ -1337,7 +1459,8 @@ var CM = (function () {
     arrow: '<g stroke-width="2"><path d="M8 7H30M14 16H40M6 25H24"/></g><circle cx="8" cy="7" r="2.6" stroke="none"/><circle cx="14" cy="16" r="2.6" stroke="none"/><circle cx="6" cy="25" r="2.6" stroke="none"/><path d="M30 3.5L36 7L30 10.5zM40 12.5L46 16L40 19.5zM24 21.5L30 25L24 28.5z" stroke="none"/>',
     scatter: '<circle cx="8" cy="24" r="2.6" stroke="none"/><circle cx="14" cy="20" r="2.6" stroke="none"/><circle cx="19" cy="22" r="2.6" stroke="none"/><circle cx="24" cy="15" r="2.6" stroke="none"/><circle cx="30" cy="13" r="2.6" stroke="none"/><circle cx="35" cy="8" r="2.6" stroke="none"/><circle cx="41" cy="6" r="2.6" stroke="none"/><path d="M4 4V28H46" fill="none" stroke-width="1.2" opacity=".45"/>',
     cycle: '<path d="M31 6.5Q38 7.5 40 12M40 20Q38 24.5 31 25.5M17 25.5Q10 24.5 8 20M8 12Q10 7.5 17 6.5" fill="none" stroke-width="1.2" opacity=".45"/><rect x="17" y="3" width="14" height="7" rx="1.5" stroke="none"/><rect x="34" y="12.5" width="12" height="7" rx="1.5" stroke="none" opacity=".45"/><rect x="17" y="22" width="14" height="7" rx="1.5" stroke="none"/><rect x="2" y="12.5" width="12" height="7" rx="1.5" stroke="none" opacity=".45"/>',
-    venn: '<circle cx="19" cy="16" r="11" stroke="none" opacity=".45"/><circle cx="29" cy="16" r="11" stroke="none" opacity=".45"/>'
+    venn: '<circle cx="19" cy="16" r="11" stroke="none" opacity=".45"/><circle cx="29" cy="16" r="11" stroke="none" opacity=".45"/>',
+    tree: '<rect x="2" y="12.5" width="11" height="7" rx="1.5" stroke="none"/><path d="M13 16H18M18 6V26M18 6H22M18 26H22" fill="none" stroke-width="1.2" opacity=".45"/><rect x="22" y="2.5" width="11" height="7" rx="1.5" stroke="none" opacity=".45"/><rect x="22" y="22.5" width="11" height="7" rx="1.5" stroke="none" opacity=".45"/><path d="M33 6H36M36 3V9M36 3H39M36 9H39M33 26H36M36 23V29M36 23H39M36 29H39" fill="none" stroke-width="1.2" opacity=".45"/><rect x="40" y="2" width="6" height="2" rx="1" stroke="none" opacity=".45"/><rect x="40" y="8" width="6" height="2" rx="1" stroke="none" opacity=".45"/><rect x="40" y="22" width="6" height="2" rx="1" stroke="none" opacity=".45"/><rect x="40" y="28" width="6" height="2" rx="1" stroke="none" opacity=".45"/>'
   };
   var GOALS = { time: [], share: [], amount: [], relation: [], process: [] };
   Object.keys(CM.TYPES).forEach(function (t) { GOALS[CM.TYPES[t].goal].push(t); });
@@ -1388,18 +1511,19 @@ var CM = (function () {
   }
   function drawSheet() {
     var cyc = st.type === 'cycle';
-    var vn = st.type === 'venn', noNum = cyc || vn;
-    $('cm-dh').textContent = cyc ? '1 · Your steps' : vn ? '1 · Your circles' : '1 · Your numbers';
+    var vn = st.type === 'venn', tr = st.type === 'tree', noNum = cyc || vn || tr;
+    $('cm-dh').textContent = cyc ? '1 · Your steps' : vn ? '1 · Your circles' : tr ? '1 · Your items' : '1 · Your numbers';
     $('cm-addrow-t').textContent = cyc ? 'Step' : 'Row';
-    $('cm-addcol').hidden = cyc || (vn && grid[0].length >= 3);
+    $('cm-addcol').hidden = cyc || (vn && grid[0].length >= 3) || (tr && grid[0].length >= 7);
     $('cm-swap').hidden = $('cm-fmth').hidden = $('cm-fmt').hidden = noNum;
     if (noNum) $('cm-custom').hidden = true; else $('cm-custom').hidden = st.fmt !== 'custom';
     $('cm-wordsh').textContent = (noNum ? '2' : '3') + ' · Words on the chart';
     $('cm-sheet').classList.toggle('cyc', cyc);
     $('cm-sheet').classList.toggle('vn', vn);
+    $('cm-sheet').classList.toggle('tr', tr);
     // style options that do nothing for diagrams are hidden
     ['cm-legend', 'cm-grid', 'cm-div', 'cm-zero', 'cm-sort'].forEach(function (id) { $(id).closest('label').hidden = noNum; });
-    $('cm-values').closest('label').hidden = vn;
+    $('cm-values').closest('label').hidden = vn || tr;
     $('cm-values').nextElementSibling.textContent = cyc ? 'Show step numbers' : 'Show numbers';
     if (cyc) {
       var hc = '';
@@ -1411,15 +1535,16 @@ var CM = (function () {
       return;
     }
     var w = grid[0].length, h = '';
+    if (tr) h += '<tr class="lv">' + grid[0].map(function (_, ci) { return '<th scope="col">' + (ci ? 'Level ' + (ci + 1) : 'Main idea') + '</th>'; }).join('') + '<th></th></tr>';
     grid.forEach(function (r, ri) {
       h += '<tr>';
       r.forEach(function (c, ci) {
-        var cls = ri === 0 ? 'hd' : ci === 0 || vn ? 'lb' : 'nm';
-        var ph = ri === 0 ? (vn ? 'Circle ' + (ci + 1) : ci === 0 ? 'Label' : 'Column name') : ci === 0 && !vn ? 'Label' : vn && ri === 1 ? 'Item' : '';
-        var lab = vn ? (ri === 0 ? 'Name of circle ' + (ci + 1) : (grid[0][ci] || 'Circle ' + (ci + 1)) + ', item ' + ri) : ri === 0 ? (ci === 0 ? 'Heading for the labels' : 'Name of column ' + ci) : (ci === 0 ? 'Label, row ' + ri : (grid[0][ci] || 'Column ' + ci) + ', ' + (grid[ri][0] || 'row ' + ri));
+        var cls = tr ? 'lb' : ri === 0 ? 'hd' : ci === 0 || vn ? 'lb' : 'nm';
+        var ph = tr ? (ri === 0 && ci === 0 ? 'Type here' : ri === 1 && ci === 1 ? 'Branch' : ri === 2 && ci === 2 ? 'Smaller part' : '') : ri === 0 ? (vn ? 'Circle ' + (ci + 1) : ci === 0 ? 'Label' : 'Column name') : ci === 0 && !vn ? 'Label' : vn && ri === 1 ? 'Item' : '';
+        var lab = tr ? 'Level ' + (ci + 1) + ', row ' + (ri + 1) : vn ? (ri === 0 ? 'Name of circle ' + (ci + 1) : (grid[0][ci] || 'Circle ' + (ci + 1)) + ', item ' + ri) : ri === 0 ? (ci === 0 ? 'Heading for the labels' : 'Name of column ' + ci) : (ci === 0 ? 'Label, row ' + ri : (grid[0][ci] || 'Column ' + ci) + ', ' + (grid[ri][0] || 'row ' + ri));
         h += '<td class="' + cls + '"><input type="text" data-r="' + ri + '" data-c="' + ci + '" value="' + esc(c) + '" placeholder="' + ph + '" aria-label="' + esc(lab) + '"' + (cls === 'nm' ? ' inputmode="decimal"' : '') + ' autocomplete="off" spellcheck="false"></td>';
       });
-      h += ri === 0 ? '<td class="x"></td>' : '<td class="x"><button type="button" data-delrow="' + ri + '" aria-label="Delete row ' + ri + '" title="Delete row"' + (grid.length <= 2 ? ' disabled' : '') + '>×</button></td>';
+      h += ri === 0 && !tr ? '<td class="x"></td>' : '<td class="x"><button type="button" data-delrow="' + ri + '" aria-label="Delete row ' + (tr ? ri + 1 : ri) + '" title="Delete row"' + (grid.length <= (tr ? 1 : 2) ? ' disabled' : '') + '>×</button></td>';
       h += '</tr>';
     });
     h += '<tr class="xrow">' + (vn ? '' : '<td></td>');
@@ -1490,6 +1615,9 @@ var CM = (function () {
     autoFormat();
     $('cm-sort').checked = !!E.sort;
     if (st.palAuto) { st.pal = st.basePal = E.pal || 'bright'; drawPals(); }
+    if (!E.size && st.exSize) { st.exSize = false; E = Object.assign({}, E, { size: 'wide' }); }
+    else if (E.size) st.exSize = true;
+    if (E.size) { st.size = E.size; $('cm-size').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === st.size ? 'true' : 'false'); }); }
     st.example = true; msg('');
     render();
   }
@@ -1525,6 +1653,7 @@ var CM = (function () {
   /* your own colors: one picker per series or slice; the color follows the name */
   var swSig = '';
   function colorTargets(D) {
+    if (D && st.type === 'tree') { var T1 = CM.treeParse(D.rows || []), bl = T1.roots.length > 1 ? T1.roots : T1.roots.length ? (T1.roots[0].kids.length ? T1.roots[0].kids : T1.roots) : []; return bl.map(function (n) { return { key: n.name, label: n.name }; }); }
     if (D && st.type === 'venn') return (D.cols || []).filter(function (c) { return c.name.trim() || c.items.some(function (t) { return String(t).trim(); }); }).slice(0, 3).map(function (c, i) { var nm = c.name.replace(/\s+/g, ' ').trim() || 'Circle ' + (i + 1); return { key: nm, label: nm }; });
     if (D && !D.error && st.type === 'cycle') return cycleSteps(D).map(function (l) { return { key: l, label: l }; });
     if (!D || D.error || !D.series.length) return [];
@@ -1562,7 +1691,7 @@ var CM = (function () {
   function seg(id, key) {
     var el = $(id);
     var sync = function () { el.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === st[key] ? 'true' : 'false'); }); };
-    el.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.v; sync(); render(); });
+    el.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.v; if (key === 'size') st.exSize = false; sync(); render(); });
     sync();
   }
   seg('cm-bg', 'bg'); seg('cm-size', 'size');
@@ -1575,6 +1704,7 @@ var CM = (function () {
   function opts(extra) {
     var sz = SIZES[st.size], D = CM.parse(gridText());
     // a cycle has no heading row: every row in the first column is a step
+    if (st.type === 'tree') D = { labels: [], series: [], skipped: [], rows: grid };
     if (st.type === 'venn') D = { labels: [], series: [], skipped: [], cols: grid[0].map(function (_, c) { return { name: String(grid[0][c] || ''), items: grid.slice(1).map(function (r) { return r[c]; }) }; }) };
     if (st.type === 'cycle') D = { labels: grid.map(function (r) { return r[0]; }), series: [], skipped: [], extra: grid.some(function (r) { return r.slice(1).some(function (c) { return String(c).trim(); }); }) };
     var FM = { plain: ['', ''], pct: ['', '%'], dollar: ['$', ''], custom: [$('cm-prefix').value, $('cm-suffix').value] }[st.fmt || 'plain'];
@@ -1587,11 +1717,12 @@ var CM = (function () {
   function render() {
     var r = opts(), D = r.D;
     var shape = '';
-    if (st.type === 'venn') { var vc = colorTargets(D).length, vi = {}; (D.cols || []).slice(0, 3).forEach(function (c) { c.items.forEach(function (t) { t = String(t).replace(/\s+/g, ' ').trim().toLowerCase(); if (t) vi[t] = 1; }); }); var ni = Object.keys(vi).length; shape = vc + ' circle' + (vc === 1 ? '' : 's') + ' · ' + ni + ' item' + (ni === 1 ? '' : 's'); }
+    if (st.type === 'tree') { var T2 = CM.treeParse(D.rows || []); shape = T2.count + ' item' + (T2.count === 1 ? '' : 's') + ' · ' + (T2.count ? T2.maxD + 1 : 0) + ' level' + (T2.maxD ? 's' : ''); }
+    else if (st.type === 'venn') { var vc = colorTargets(D).length, vi = {}; (D.cols || []).slice(0, 3).forEach(function (c) { c.items.forEach(function (t) { t = String(t).replace(/\s+/g, ' ').trim().toLowerCase(); if (t) vi[t] = 1; }); }); var ni = Object.keys(vi).length; shape = vc + ' circle' + (vc === 1 ? '' : 's') + ' · ' + ni + ' item' + (ni === 1 ? '' : 's'); }
     else if (!D.error && st.type === 'cycle') { var nst = cycleSteps(D).length; shape = nst + ' step' + (nst === 1 ? '' : 's'); }
     else if (!D.error) shape = D.labels.length + ' row' + (D.labels.length === 1 ? '' : 's') + ' · ' + D.series.length + ' column' + (D.series.length === 1 ? '' : 's') + ' of numbers';
     $('cm-shape').textContent = shape;
-    $('cm-hint').textContent = st.type === 'cycle' ? 'Hover over or tap a step to see what comes next.' : st.type === 'venn' ? 'Hover over or tap a part of the diagram to see its items.' : 'Hover over or tap the chart to check the numbers.';
+    $('cm-hint').textContent = st.type === 'cycle' ? 'Hover over or tap a step to see what comes next.' : st.type === 'venn' ? 'Hover over or tap a part of the diagram to see its items.' : st.type === 'tree' ? 'Hover over or tap an item to see where it sits in the tree.' : 'Hover over or tap the chart to check the numbers.';
     var out = CM.render(r.o);
     lastSvg = out.svg; lastTips = out.tips;
     $('cm-canvas').innerHTML = out.svg;
