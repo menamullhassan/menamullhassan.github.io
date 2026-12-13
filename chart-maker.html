@@ -148,7 +148,7 @@
               <div class="cm-own">
                 <p class="cm-h">Your own colors <button type="button" class="cm-link" id="cm-reset" hidden>Reset</button></p>
                 <div class="cm-swatches" id="cm-swatches"></div>
-                <p class="cm-note">Click a color to change it.</p>
+                <p class="cm-note" id="cm-ownnote">Click a color to change it.</p>
               </div>
               <p class="cm-h">Background</p>
               <div class="cm-seg" id="cm-bg" role="group" aria-label="Background">
@@ -363,6 +363,7 @@
   .cm-pals button { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--bg); color: var(--ink); box-shadow: var(--neu-out-sm); }
   .cm-pals button { align-items: stretch; height: auto; }
   .cm-pals i { display: flex; gap: 3px; height: 16px; width: 100%; }
+  .cm-pals i.bw span { background: var(--surface) !important; box-shadow: inset 0 0 0 1.5px var(--ink); }
   .cm-pals i span { flex: 1; border-radius: 3px; }
   .cm-pals small { font-size: .75rem; font-weight: 600; text-align: left; }
   .cm-check small { font-size: .75rem; }
@@ -594,10 +595,12 @@ var CM = (function () {
     bright: { name: 'Bright', light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'], dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'] },
     highlight: { name: 'Highlight', light: ['#d2622a', '#a9a6a0'], dark: ['#f0894f', '#5d5c59'], rest: true },
     blues: { name: 'Blues', light: ['#0e3d7e', '#1757ac', '#257de0', '#519ced', '#84b9f3'], dark: ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#1b64be'] },
-    mono: { name: 'Ink', light: ['#15161b', '#55575e', '#8a8d94', '#b9bbc0'], dark: ['#f4f2ee', '#bdbbb6', '#8a8884', '#5c5b58'] }
+    mono: { name: 'Ink', light: ['#15161b', '#55575e', '#8a8d94', '#b9bbc0'], dark: ['#f4f2ee', '#bdbbb6', '#8a8884', '#5c5b58'] },
+    bw: { name: 'Black and white', light: ['#15161b'], dark: ['#f4f2ee'], bw: true }   // outlines only; offered for diagrams
   };
   function colorsFor(pal, dark, n) {
     var P = PALS[pal] || PALS.bright, L = dark ? P.dark : P.light, out = [];
+    if (P.bw) { for (var b = 0; b < n; b++) out.push(L[0]); return out; }
     if (!P.rest && n > L.length && pal !== 'bright' && PALS[pal]) {
       // one-hue palettes: spread n shades between the darkest and lightest instead of repeating
       var h2 = function (c) { return [1, 3, 5].map(function (p) { return parseInt(c.substr(p, 2), 16); }); };
@@ -674,6 +677,7 @@ var CM = (function () {
     var bottom = H - pad;
     if (o.source) { var fs = 17 * k; text(pad, H - pad + fs * 0.2, clip(o.source, fs, maxW), fs, { fill: muted }); bottom -= fs + 22 * k; }
 
+    var bw = o.pal === 'bw';   // black and white: outlines and text only
     var P0 = { x: pad, y: y, w: W - 2 * pad, h: bottom - y };
     if (o.type === 'cycle') return cycle();
     if (o.type === 'venn') return venn();
@@ -689,6 +693,7 @@ var CM = (function () {
     var nS = S.length;
     var div = o.div !== false;
     function pick(names) {
+      if (bw) return names.map(function () { return ink; });
       var base = colorsFor(o.pal === 'custom' ? (o.basePal || 'bright') : o.pal, dark, names.length);
       return names.map(function (nm, q) { return (o.colorMap && o.colorMap[nm]) || base[q]; });
     }
@@ -1140,16 +1145,16 @@ var CM = (function () {
         var len = 0; for (var u = 1; u < pts.length; u++) len += Math.hypot(pts[u][0] - pts[u - 1][0], pts[u][1] - pts[u - 1][1]);
         if (len < hs * 1.5) continue;
         var lineP = pts.slice(0, Math.max(2, pts.length - 2));
-        out.push('<path d="M' + lineP.map(function (p2) { return f1(p2[0]) + ' ' + f1(p2[1]); }).join('L') + '" fill="none" stroke="' + axis + '" stroke-width="' + f1(sw * 0.8) + '" stroke-linecap="round"/>');
+        out.push('<path d="M' + lineP.map(function (p2) { return f1(p2[0]) + ' ' + f1(p2[1]); }).join('L') + '" fill="none" stroke="' + (bw ? ink : axis) + '" stroke-width="' + f1(sw * 0.8) + '" stroke-linecap="round"/>');
         var dx = e[0] - back[0], dy = e[1] - back[1], dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
         var w1 = [e[0] - dx * hs * 1.3 - dy * hs * 0.75, e[1] - dy * hs * 1.3 + dx * hs * 0.75], w2 = [e[0] - dx * hs * 1.3 + dy * hs * 0.75, e[1] - dy * hs * 1.3 - dx * hs * 0.75];
-        out.push('<path d="M' + f1(w1[0]) + ' ' + f1(w1[1]) + 'L' + f1(e[0]) + ' ' + f1(e[1]) + 'L' + f1(w2[0]) + ' ' + f1(w2[1]) + 'z" fill="' + axis + '" stroke="' + axis + '" stroke-width="' + f1(k) + '" stroke-linejoin="round"/>');
+        out.push('<path d="M' + f1(w1[0]) + ' ' + f1(w1[1]) + 'L' + f1(e[0]) + ' ' + f1(e[1]) + 'L' + f1(w2[0]) + ' ' + f1(w2[1]) + 'z" fill="' + (bw ? ink : axis) + '" stroke="' + (bw ? ink : axis) + '" stroke-width="' + f1(k) + '" stroke-linejoin="round"/>');
       }
       // boxes
       steps.forEach(function (s, q) {
-        var x0 = B.X[q] - B.bw / 2, y0 = B.Y[q] - B.bh / 2, fc = textOn(Cc[q]);
+        var x0 = B.X[q] - B.bw / 2, y0 = B.Y[q] - B.bh / 2, fc = bw ? ink : textOn(Cc[q]);
         out.push('<g' + tip('Step ' + (q + 1) + ' of ' + N + ': ' + s + '\nNext: ' + steps[(q + 1) % N]) + '>');
-        out.push('<rect x="' + f1(x0) + '" y="' + f1(y0) + '" width="' + f1(B.bw) + '" height="' + f1(B.bh) + '" rx="' + f1(rad) + '" fill="' + Cc[q] + '"/>');
+        out.push('<rect x="' + f1(x0) + '" y="' + f1(y0) + '" width="' + f1(B.bw) + '" height="' + f1(B.bh) + '" rx="' + f1(rad) + '" fill="' + (bw ? surf + '" stroke="' + ink + '" stroke-width="' + f1(2 * k) : Cc[q]) + '"/>');
         var ln = B.L[q];
         ln.forEach(function (l, r) { text(B.X[q], B.Y[q] + (r - (ln.length - 1) / 2) * B.fs * 1.22, l, B.fs, { anchor: 'middle', base: 'central', w: 600, fill: fc }); });
         if (num) {
@@ -1256,7 +1261,7 @@ var CM = (function () {
         R.w = best2.w; R.h = best2.h; R.L = best2.L;
       });
       // circles: light fill, colored outline
-      C2.forEach(function (c, q) { out.push('<circle cx="' + f1(c[0]) + '" cy="' + f1(c[1]) + '" r="' + f1(r) + '" fill="' + Cv[q] + '" fill-opacity="' + (dark ? 0.24 : 0.18) + '"' + tip(names[q] + ': ' + cols[q].items.length + ' item' + (cols[q].items.length === 1 ? '' : 's')) + '/>'); });
+      C2.forEach(function (c, q) { out.push('<circle cx="' + f1(c[0]) + '" cy="' + f1(c[1]) + '" r="' + f1(r) + '" fill="' + Cv[q] + '" fill-opacity="' + (bw ? 0 : dark ? 0.24 : 0.18) + '"' + tip(names[q] + ': ' + cols[q].items.length + ' item' + (cols[q].items.length === 1 ? '' : 's')) + '/>'); });
       C2.forEach(function (c, q) { out.push('<circle cx="' + f1(c[0]) + '" cy="' + f1(c[1]) + '" r="' + f1(r) + '" fill="none" stroke="' + Cv[q] + '" stroke-width="' + f1(sw) + '" pointer-events="none"/>'); });
       labelsAt(r).forEach(function (L) { L.ln.forEach(function (l, q) { text(ox + L.x, oy + L.y + q * nlh + nsz * 0.9, l, nsz, { anchor: L.an, w: 600 }); }); });
       // items in each part
@@ -1345,12 +1350,14 @@ var CM = (function () {
         // the box itself, left-aligned in its column and as wide as the column
         var bx = colX[d], bw = colW[d], by = cy - n.bh / 2, fill, tc, stroke = '';
         var ci = n.br ? (roots.length > 1 ? roots.indexOf(n.br) : roots[0].kids.indexOf(n.br)) : 0, col = Ct[Math.max(0, ci)];
-        if (d === 0 && roots.length === 1) { fill = ink; tc = surf; }
+        var plain = '';
+        if (bw) { fill = surf; tc = ink; plain = ' stroke="' + ink + '" stroke-width="' + f1((d === 0 ? 2.6 : 1.6) * k) + '"'; }
+        else if (d === 0 && roots.length === 1) { fill = ink; tc = surf; }
         else if (n.br === n) { fill = col; tc = textOn(col); }
         else { fill = surf; tc = ink; stroke = ' stroke="' + col + '" stroke-width="' + f1(2 * k) + '"'; }
         boxes.push('<g' + tip(crumb(n) + (n.kids.length ? '\n' + flat(n, []).length + ' item' + (flat(n, []).length === 1 ? '' : 's') + ' below' : '')) + '>');
         if (stroke) boxes.push('<rect x="' + f1(bx) + '" y="' + f1(by) + '" width="' + f1(bw) + '" height="' + f1(n.bh) + '" rx="' + f1(6 * k) + '" fill="' + col + '" fill-opacity="' + (dark ? 0.24 : 0.14) + '"/><rect x="' + f1(bx) + '" y="' + f1(by) + '" width="' + f1(bw) + '" height="' + f1(n.bh) + '" rx="' + f1(6 * k) + '" fill="none"' + stroke + '/>');
-        else boxes.push('<rect x="' + f1(bx) + '" y="' + f1(by) + '" width="' + f1(bw) + '" height="' + f1(n.bh) + '" rx="' + f1(6 * k) + '" fill="' + fill + '"/>');
+        else boxes.push('<rect x="' + f1(bx) + '" y="' + f1(by) + '" width="' + f1(bw) + '" height="' + f1(n.bh) + '" rx="' + f1(6 * k) + '" fill="' + fill + '"' + plain + '/>');
         var mx = bx + bw / 2;
         if (n.t2) {
           boxes.push('<text x="' + f1(mx) + '" y="' + f1(cy - fsS * 0.62) + '" font-size="' + f1(fs) + '" font-weight="600" text-anchor="middle" dominant-baseline="central" fill="' + tc + '">' + esc(n.t1) + '</text>');
@@ -1361,7 +1368,7 @@ var CM = (function () {
       };
       var top2 = 0;
       roots.forEach(function (r, q) { if (q) top2 += gapB * 1.5; place(r, 0, top2); top2 += r.H; });
-      out.push('<path d="' + lines.join('') + '" fill="none" stroke="' + axis + '" stroke-width="' + lw + '" stroke-linecap="square"/>');
+      out.push('<path d="' + lines.join('') + '" fill="none" stroke="' + (bw ? ink : axis) + '" stroke-width="' + lw + '" stroke-linecap="square"/>');
       out.push(boxes.join('') + texts.join(''));
       out.push('</g>');
       return finish(null);
@@ -1518,7 +1525,8 @@ var CM = (function () {
   function setType(t) {
     if (t === 'tree' && st.type !== 'tree') st.dashText = null;
     st.type = t; st.goal = CM.TYPES[t].goal;
-    drawGoals(); drawTypes(); drawSheet();
+    if (st.pal === 'bw' && st.goal !== 'process') { st.pal = st.basePal = 'bright'; st.colorMap = {}; swSig = ''; }
+    drawGoals(); drawTypes(); drawSheet(); drawPals();
     if (st.example) loadExample(); else render();
   }
 
@@ -1767,7 +1775,9 @@ var CM = (function () {
 
   /* ---------- style ---------- */
   function drawPals() {
-    $('cm-pals').innerHTML = Object.keys(CM.PALS).map(function (p) {
+    var diag = CM.TYPES[st.type] && CM.TYPES[st.type].goal === 'process';
+    $('cm-pals').innerHTML = Object.keys(CM.PALS).filter(function (p) { return !CM.PALS[p].bw || diag; }).map(function (p) {
+      if (CM.PALS[p].bw) return '<button type="button" class="cm-opt" data-pal="' + p + '" aria-pressed="' + (p === st.pal) + '"><i class="bw">' + [0, 1, 2, 3].map(function () { return '<span></span>'; }).join('') + '</i><small>' + CM.PALS[p].name + '</small></button>';
       var cs = CM.colorsFor(p, false, CM.PALS[p].rest ? 4 : Math.min(5, CM.PALS[p].light.length));
       return '<button type="button" class="cm-opt" data-pal="' + p + '" aria-pressed="' + (p === st.pal) + '"><i>' + cs.map(function (c) { return '<span style="background:' + c + '"></span>'; }).join('') + '</i><small>' + CM.PALS[p].name + '</small></button>';
     }).join('');
@@ -1779,6 +1789,7 @@ var CM = (function () {
   /* your own colors: one picker per series or slice; the color follows the name */
   var swSig = '';
   function colorTargets(D) {
+    if (st.pal === 'bw') return [];
     if (D && st.type === 'tree') { var T1 = CM.treeParse(D.rows || []), bl = T1.roots.length > 1 ? T1.roots : T1.roots.length ? (T1.roots[0].kids.length ? T1.roots[0].kids : T1.roots) : []; return bl.map(function (n) { return { key: n.name, label: n.name }; }); }
     if (D && st.type === 'venn') return (D.cols || []).filter(function (c) { return c.name.trim() || c.items.some(function (t) { return String(t).trim(); }); }).slice(0, 3).map(function (c, i) { var nm = c.name.replace(/\s+/g, ' ').trim() || 'Circle ' + (i + 1); return { key: nm, label: nm }; });
     if (D && !D.error && st.type === 'cycle') return cycleSteps(D).map(function (l) { return { key: l, label: l }; });
@@ -1803,8 +1814,9 @@ var CM = (function () {
     $('cm-swatches').innerHTML = t.length ? t.map(function (x, i) {
       var c = st.colorMap[x.key] || (x.key === 'Other' && /^(donut|pie|waffle)$/.test(st.type) && t.length > 1 && i === t.length - 1 && !st.colorMap.Other ? (dark ? '#5d5c59' : '#b9b6b0') : base[i]);
       return '<label class="cm-sw"><input type="color" value="' + c + '" data-key="' + esc(x.key) + '"><span>' + esc(x.label) + '</span></label>';
-    }).join('') : '<p class="cm-note">Add some data first.</p>';
+    }).join('') : '<p class="cm-note">' + (st.pal === 'bw' ? 'Black and white uses black outlines and text only. Pick another color set to choose your own colors.' : 'Add some data first.') + '</p>';
     $('cm-reset').hidden = st.pal !== 'custom';
+    $('cm-ownnote').hidden = st.pal === 'bw' || !t.length;
   }
   $('cm-swatches').addEventListener('input', function (e) {
     var i = e.target; if (!i.dataset || i.dataset.key == null) return;
