@@ -156,6 +156,11 @@
                   <button type="button" data-v="pyramid">Pyramid</button>
                   <button type="button" data-v="funnel">Funnel</button>
                 </div>
+                <p class="cm-h">Tip</p>
+                <div class="cm-seg" id="cm-ptip" role="group" aria-label="Tip of the pyramid">
+                  <button type="button" data-v="flat">Flat</button>
+                  <button type="button" data-v="point">Pointed</button>
+                </div>
               </div>
               <div id="cm-arrows-wrap" hidden>
                 <p class="cm-h">Arrows</p>
@@ -1423,7 +1428,8 @@ var CM = (function () {
         var req = Math.min(one, two) / 2 + 10 * k;
         apex = Math.max(apex, (req - Wp / 2 * t) / (1 - t));
       });
-      apex = Math.max(0, Math.min(apex, Wp * 0.1));
+      var pointed = o.ptip === 'point';   // a sharp tip: the labels near it shrink to fit instead
+      apex = pointed ? 0 : Math.max(0, Math.min(apex, Wp * 0.1));
       var halfAt = function (yy) { return apex + (Wp / 2 - apex) * (fun ? top + Hh - yy : yy - top) / Hh; };
       var fsD = Math.max(12 * k, Math.min(19 * k, bh * 0.3)), dx = px + Wp + 40 * k, dW = P0.x + P0.w - dx;
       L.forEach(function (x, q) {
@@ -1432,13 +1438,13 @@ var CM = (function () {
         out.push('<g' + tip('Level ' + (q + 1) + ' of ' + N + (q === 0 ? ' (top)' : q === N - 1 ? ' (bottom)' : '') + ': ' + names[q] + (x.d ? '\n' + x.d : '')) + '>');
         out.push('<path d="M' + f1(cx - w0) + ' ' + f1(y0) + 'L' + f1(cx + w0) + ' ' + f1(y0) + 'L' + f1(cx + w1) + ' ' + f1(y1) + 'L' + f1(cx - w1) + ' ' + f1(y1) + 'Z" fill="' + (isBW ? surf : col) + '"' + (isBW ? ' stroke="' + ink + '" stroke-width="' + f1(1.6 * k) + '" stroke-linejoin="round"' : '') + '/>');
         // the label leans toward the wider edge of its band; it wraps to two lines, then shrinks to fit
-        var room = function (yy) { return Math.max(0, 2 * halfAt(yy) - 16 * k); }, f = fs, ln = [x.t], ly;
-        for (var it = 0; it < 12; it++) {
+        var room = function (yy) { return Math.max(0, 2 * halfAt(yy) - (pointed ? 8 : 16) * k); }, f = fs, ln = [x.t], ly;
+        for (var it = 0; it < 16; it++) {
           ln = wrap(x.t, f, room(my + (fun ? -1 : 1) * f * 0.2), 600);
           if (ln.length > 2 || (ln.length === 2 && bh < f * 2.7)) { ln = [x.t]; }
-          var lh2 = f * 1.15, by = ln.length > 1 ? my + lh2 / 2 : my + ((fun ? q === N - 1 : q === 0) && apex < 8 * k ? (fun ? -1 : 1) * bh * 0.18 : 0);
+          var lh2 = f * 1.15, by = ln.length > 1 ? my + lh2 / 2 : my + ((fun ? q === N - 1 : q === 0) && apex < 8 * k ? (fun ? -1 : 1) * bh * (pointed ? 0.26 : 0.18) : 0);
           var ok = ln.every(function (l, r) { return tw(l, f, 600) <= room(by - (ln.length - 1 - r) * lh2 + (fun ? 0.35 : -0.35) * f); });
-          if (ok || f <= 10 * k) { ly = by; break; }
+          if (ok || f <= (pointed ? 6 : 10) * k) { ly = by; break; }
           f *= 0.9;
         }
         ln = ln.map(function (l, r) { return clip(l, f, Math.max(room(ly - (ln.length - 1 - r) * f * 1.15 + (fun ? 0.35 : -0.35) * f), 20 * k)); });
@@ -1575,7 +1581,7 @@ var CM = (function () {
       ex: { t: 'What listening and reading share', s: 'Anything in both lists goes in the middle', d: 'Listening,Reading\nSounds,Print\nReal time,Own pace\nInput,Input\nVocabulary,Vocabulary', pal: 'bright' } },
     tree: { tip: 'Shows how a main idea breaks into parts, and those parts into smaller ones, from left to right. The first levels are drawn as boxes and the deepest ones as lists. Long trees fit best at the Tall size.', data: 'One item per line, with the main idea first. Put a dash (-) in front of an item to place it under the main idea, two dashes (--) to go one level further, and so on. Words in parentheses, like “Affect (emotions felt)”, go on a second line inside a box.',
       ex: { t: 'The four language skills', s: 'Two ways of using a language', d: 'Language skills\n,Receptive (taking in)\n,,Listening\n,,Reading\n,Productive (putting out)\n,,Speaking\n,,Writing', pal: 'bright' } },
-    pyramid: { tip: 'Shows levels that build on one another, like Bloom’s taxonomy or Maslow’s hierarchy. The first row is the top of the pyramid and the last row is its base. Choose Funnel in Style to turn it upside down, widest at the top, for stages that narrow down. Short level names fit best; longer explanations go in the description.', data: 'One level per row, starting with the top. Add a short description in the second column if you like; it appears beside the level.',
+    pyramid: { tip: 'Shows levels that build on one another, like Bloom’s taxonomy or Maslow’s hierarchy. The first row is the top of the pyramid and the last row is its base. Choose Funnel in Style to turn it upside down, widest at the top, for stages that narrow down. The tip is flattened a little so its label fits; choose Pointed for a sharp tip. Short level names fit best; longer explanations go in the description.', data: 'One level per row, starting with the top. Add a short description in the second column if you like; it appears beside the level.',
       ex: { t: 'Bloom’s taxonomy', s: 'Six levels of thinking, from simplest at the base to most complex at the top', src: 'Source: adapted from Anderson and Krathwohl (2001)', d: 'Create,Produce new or original work\nEvaluate,Justify a stand or decision\nAnalyze,Draw connections among ideas\nApply,Use information in new situations\nUnderstand,Explain ideas or concepts\nRemember,Recall facts and basic concepts', pal: 'blues' } }
   };
   var ICONS = {
@@ -1604,7 +1610,7 @@ var CM = (function () {
   var GOALS = { time: [], share: [], amount: [], relation: [], process: [] };
   Object.keys(CM.TYPES).forEach(function (t) { GOALS[CM.TYPES[t].goal].push(t); });
 
-  var st = { goal: 'time', type: 'line', size: 'wide', arrows: 'cw', shape: 'pyramid', bg: 'white', pal: 'bright', basePal: 'bright', colorMap: {}, example: true, palAuto: true };
+  var st = { goal: 'time', type: 'line', size: 'wide', arrows: 'cw', shape: 'pyramid', ptip: 'flat', bg: 'white', pal: 'bright', basePal: 'bright', colorMap: {}, example: true, palAuto: true };
   var lastSvg = '', lastTips = [];
 
   /* ---------- tabs ---------- */
@@ -1955,7 +1961,7 @@ var CM = (function () {
     el.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.v; if (key === 'size') st.exSize = false; sync(); render(); });
     sync();
   }
-  seg('cm-bg', 'bg'); seg('cm-size', 'size'); seg('cm-arrows', 'arrows'); seg('cm-pshape', 'shape');
+  seg('cm-bg', 'bg'); seg('cm-size', 'size'); seg('cm-arrows', 'arrows'); seg('cm-pshape', 'shape'); seg('cm-ptip', 'ptip');
   $('cm-scale').addEventListener('input', function () { $('cm-scale-out').textContent = this.value + '%'; schedule(); });
   ['cm-values', 'cm-legend', 'cm-grid', 'cm-div', 'cm-zero', 'cm-sort'].forEach(function (id) { $(id).addEventListener('change', render); });
 
@@ -1971,7 +1977,7 @@ var CM = (function () {
     if (st.type === 'cycle') D = { labels: grid.map(function (r) { return r[0]; }), series: [], skipped: [], extra: grid.some(function (r) { return r.slice(1).some(function (c) { return String(c).trim(); }); }) };
     var FM = { plain: ['', ''], pct: ['', '%'], dollar: ['$', ''], custom: [$('cm-prefix').value, $('cm-suffix').value] }[st.fmt || 'plain'];
     var o = { type: st.type, data: D.error ? null : D, W: sz[0], H: sz[1], title: $('cm-title').value.trim(), sub: $('cm-sub').value.trim(), source: $('cm-source').value.trim(),
-      prefix: FM[0], suffix: FM[1], pal: st.pal, basePal: st.basePal, colorMap: st.colorMap, div: $('cm-div').checked, bg: st.bg, arrows: st.arrows, shape: st.shape, scale: +$('cm-scale').value / 100,
+      prefix: FM[0], suffix: FM[1], pal: st.pal, basePal: st.basePal, colorMap: st.colorMap, div: $('cm-div').checked, bg: st.bg, arrows: st.arrows, shape: st.shape, ptip: st.ptip, scale: +$('cm-scale').value / 100,
       values: $('cm-values').checked, legend: $('cm-legend').checked, grid: $('cm-grid').checked, zero: $('cm-zero').checked, sort: $('cm-sort').checked };
     for (var k in extra) o[k] = extra[k];
     return { o: o, D: D };
