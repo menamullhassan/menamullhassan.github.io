@@ -150,6 +150,14 @@
                 <div class="cm-swatches" id="cm-swatches"></div>
                 <p class="cm-note" id="cm-ownnote">Click a color to change it.</p>
               </div>
+              <div id="cm-arrows-wrap" hidden>
+                <p class="cm-h">Arrows</p>
+                <div class="cm-seg" id="cm-arrows" role="group" aria-label="Arrow direction">
+                  <button type="button" data-v="cw">Clockwise</button>
+                  <button type="button" data-v="ccw">Counterclockwise</button>
+                  <button type="button" data-v="both">Both ways</button>
+                </div>
+              </div>
               <p class="cm-h">Background</p>
               <div class="cm-seg" id="cm-bg" role="group" aria-label="Background">
                 <button type="button" data-v="white">White</button>
@@ -596,7 +604,7 @@ var CM = (function () {
     highlight: { name: 'Highlight', light: ['#d2622a', '#a9a6a0'], dark: ['#f0894f', '#5d5c59'], rest: true },
     blues: { name: 'Blues', light: ['#0e3d7e', '#1757ac', '#257de0', '#519ced', '#84b9f3'], dark: ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#1b64be'] },
     mono: { name: 'Ink', light: ['#15161b', '#55575e', '#8a8d94', '#b9bbc0'], dark: ['#f4f2ee', '#bdbbb6', '#8a8884', '#5c5b58'] },
-    bw: { name: 'Black and white', light: ['#15161b'], dark: ['#f4f2ee'], bw: true }   // outlines only; offered for diagrams
+    bw: { name: 'Black and white', light: ['#15161b'], dark: ['#f4f2ee'], bw: true }   // diagrams: outlines only; charts: black plus hatch patterns
   };
   function colorsFor(pal, dark, n) {
     var P = PALS[pal] || PALS.bright, L = dark ? P.dark : P.light, out = [];
@@ -677,7 +685,7 @@ var CM = (function () {
     var bottom = H - pad;
     if (o.source) { var fs = 17 * k; text(pad, H - pad + fs * 0.2, clip(o.source, fs, maxW), fs, { fill: muted }); bottom -= fs + 22 * k; }
 
-    var bw = o.pal === 'bw';   // black and white: outlines and text only
+    var isBW = o.pal === 'bw', bwDiag = T && T.goal === 'process';   // black and white: outlines for diagrams, patterns for charts
     var P0 = { x: pad, y: y, w: W - 2 * pad, h: bottom - y };
     if (o.type === 'cycle') return cycle();
     if (o.type === 'venn') return venn();
@@ -693,7 +701,7 @@ var CM = (function () {
     var nS = S.length;
     var div = o.div !== false;
     function pick(names) {
-      if (bw) return names.map(function () { return ink; });
+      if (isBW) return names.map(function (_, q) { return bwDiag || q === 0 ? ink : 'url(#bwp' + ((q - 1) % 7 + 1) + ')'; });
       var base = colorsFor(o.pal === 'custom' ? (o.basePal || 'bright') : o.pal, dark, names.length);
       return names.map(function (nm, q) { return (o.colorMap && o.colorMap[nm]) || base[q]; });
     }
@@ -1099,7 +1107,8 @@ var CM = (function () {
       if (steps.length > 12) { steps = steps.slice(0, 12); note = 'A cycle shows up to 12 steps, so it uses the first 12.'; }
       var N = steps.length, Cc = pick(steps);
       var PC = { x: pad, y: y, w: W - 2 * pad, h: bottom - y };
-      var th = steps.map(function (_, q) { return -Math.PI / 2 + q * 2 * Math.PI / N; });
+      var dirS = o.arrows === 'ccw' ? -1 : 1, both = o.arrows === 'both';
+      var th = steps.map(function (_, q) { return -Math.PI / 2 + dirS * q * 2 * Math.PI / N; });
       var cs = th.map(Math.cos), sn = th.map(Math.sin);
       var cMin = Math.min.apply(null, cs), cMax = Math.max.apply(null, cs), sMin = Math.min.apply(null, sn), sMax = Math.max.apply(null, sn);
       var num = o.values, best = null;
@@ -1137,24 +1146,28 @@ var CM = (function () {
       for (var q = 0; q < N; q++) {
         var nx = (q + 1) % N, pts = [];
         for (var t = 0; t <= 160; t++) {
-          var ang = th[q] + t / 160 * 2 * Math.PI / N, px = B.cx + B.rx * Math.cos(ang), py = B.cy + B.ry * Math.sin(ang);
+          var ang = th[q] + dirS * t / 160 * 2 * Math.PI / N, px = B.cx + B.rx * Math.cos(ang), py = B.cy + B.ry * Math.sin(ang);
           if (!inBox(px, py, q) && !inBox(px, py, nx)) pts.push([px, py]);
         }
         if (pts.length < 3) continue;
         var e = pts[pts.length - 1], back = pts[Math.max(0, pts.length - 6)];
         var len = 0; for (var u = 1; u < pts.length; u++) len += Math.hypot(pts[u][0] - pts[u - 1][0], pts[u][1] - pts[u - 1][1]);
-        if (len < hs * 1.5) continue;
-        var lineP = pts.slice(0, Math.max(2, pts.length - 2));
-        out.push('<path d="M' + lineP.map(function (p2) { return f1(p2[0]) + ' ' + f1(p2[1]); }).join('L') + '" fill="none" stroke="' + (bw ? ink : axis) + '" stroke-width="' + f1(sw * 0.8) + '" stroke-linecap="round"/>');
-        var dx = e[0] - back[0], dy = e[1] - back[1], dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-        var w1 = [e[0] - dx * hs * 1.3 - dy * hs * 0.75, e[1] - dy * hs * 1.3 + dx * hs * 0.75], w2 = [e[0] - dx * hs * 1.3 + dy * hs * 0.75, e[1] - dy * hs * 1.3 - dx * hs * 0.75];
-        out.push('<path d="M' + f1(w1[0]) + ' ' + f1(w1[1]) + 'L' + f1(e[0]) + ' ' + f1(e[1]) + 'L' + f1(w2[0]) + ' ' + f1(w2[1]) + 'z" fill="' + (bw ? ink : axis) + '" stroke="' + (bw ? ink : axis) + '" stroke-width="' + f1(k) + '" stroke-linejoin="round"/>');
+        if (len < hs * (both ? 3 : 1.5)) continue;
+        var lineP = pts.slice(both ? Math.min(2, pts.length - 2) : 0, Math.max(2, pts.length - 2));
+        out.push('<path d="M' + lineP.map(function (p2) { return f1(p2[0]) + ' ' + f1(p2[1]); }).join('L') + '" fill="none" stroke="' + (isBW ? ink : axis) + '" stroke-width="' + f1(sw * 0.8) + '" stroke-linecap="round"/>');
+        var head = function (e, back) {
+          var dx = e[0] - back[0], dy = e[1] - back[1], dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+          var w1 = [e[0] - dx * hs * 1.3 - dy * hs * 0.75, e[1] - dy * hs * 1.3 + dx * hs * 0.75], w2 = [e[0] - dx * hs * 1.3 + dy * hs * 0.75, e[1] - dy * hs * 1.3 - dx * hs * 0.75];
+          out.push('<path d="M' + f1(w1[0]) + ' ' + f1(w1[1]) + 'L' + f1(e[0]) + ' ' + f1(e[1]) + 'L' + f1(w2[0]) + ' ' + f1(w2[1]) + 'z" fill="' + (isBW ? ink : axis) + '" stroke="' + (isBW ? ink : axis) + '" stroke-width="' + f1(k) + '" stroke-linejoin="round"/>');
+        };
+        head(e, back);
+        if (both) head(pts[0], pts[Math.min(pts.length - 1, 5)]);
       }
       // boxes
       steps.forEach(function (s, q) {
-        var x0 = B.X[q] - B.bw / 2, y0 = B.Y[q] - B.bh / 2, fc = bw ? ink : textOn(Cc[q]);
+        var x0 = B.X[q] - B.bw / 2, y0 = B.Y[q] - B.bh / 2, fc = isBW ? ink : textOn(Cc[q]);
         out.push('<g' + tip('Step ' + (q + 1) + ' of ' + N + ': ' + s + '\nNext: ' + steps[(q + 1) % N]) + '>');
-        out.push('<rect x="' + f1(x0) + '" y="' + f1(y0) + '" width="' + f1(B.bw) + '" height="' + f1(B.bh) + '" rx="' + f1(rad) + '" fill="' + (bw ? surf + '" stroke="' + ink + '" stroke-width="' + f1(2 * k) : Cc[q]) + '"/>');
+        out.push('<rect x="' + f1(x0) + '" y="' + f1(y0) + '" width="' + f1(B.bw) + '" height="' + f1(B.bh) + '" rx="' + f1(rad) + '" fill="' + (isBW ? surf + '" stroke="' + ink + '" stroke-width="' + f1(2 * k) : Cc[q]) + '"/>');
         var ln = B.L[q];
         ln.forEach(function (l, r) { text(B.X[q], B.Y[q] + (r - (ln.length - 1) / 2) * B.fs * 1.22, l, B.fs, { anchor: 'middle', base: 'central', w: 600, fill: fc }); });
         if (num) {
@@ -1261,7 +1274,7 @@ var CM = (function () {
         R.w = best2.w; R.h = best2.h; R.L = best2.L;
       });
       // circles: light fill, colored outline
-      C2.forEach(function (c, q) { out.push('<circle cx="' + f1(c[0]) + '" cy="' + f1(c[1]) + '" r="' + f1(r) + '" fill="' + Cv[q] + '" fill-opacity="' + (bw ? 0 : dark ? 0.24 : 0.18) + '"' + tip(names[q] + ': ' + cols[q].items.length + ' item' + (cols[q].items.length === 1 ? '' : 's')) + '/>'); });
+      C2.forEach(function (c, q) { out.push('<circle cx="' + f1(c[0]) + '" cy="' + f1(c[1]) + '" r="' + f1(r) + '" fill="' + Cv[q] + '" fill-opacity="' + (isBW ? 0 : dark ? 0.24 : 0.18) + '"' + tip(names[q] + ': ' + cols[q].items.length + ' item' + (cols[q].items.length === 1 ? '' : 's')) + '/>'); });
       C2.forEach(function (c, q) { out.push('<circle cx="' + f1(c[0]) + '" cy="' + f1(c[1]) + '" r="' + f1(r) + '" fill="none" stroke="' + Cv[q] + '" stroke-width="' + f1(sw) + '" pointer-events="none"/>'); });
       labelsAt(r).forEach(function (L) { L.ln.forEach(function (l, q) { text(ox + L.x, oy + L.y + q * nlh + nsz * 0.9, l, nsz, { anchor: L.an, w: 600 }); }); });
       // items in each part
@@ -1351,7 +1364,7 @@ var CM = (function () {
         var bx = colX[d], bw = colW[d], by = cy - n.bh / 2, fill, tc, stroke = '';
         var ci = n.br ? (roots.length > 1 ? roots.indexOf(n.br) : roots[0].kids.indexOf(n.br)) : 0, col = Ct[Math.max(0, ci)];
         var plain = '';
-        if (bw) { fill = surf; tc = ink; plain = ' stroke="' + ink + '" stroke-width="' + f1((d === 0 ? 2.6 : 1.6) * k) + '"'; }
+        if (isBW) { fill = surf; tc = ink; plain = ' stroke="' + ink + '" stroke-width="' + f1((d === 0 ? 2.6 : 1.6) * k) + '"'; }
         else if (d === 0 && roots.length === 1) { fill = ink; tc = surf; }
         else if (n.br === n) { fill = col; tc = textOn(col); }
         else { fill = surf; tc = ink; stroke = ' stroke="' + col + '" stroke-width="' + f1(2 * k) + '"'; }
@@ -1368,15 +1381,39 @@ var CM = (function () {
       };
       var top2 = 0;
       roots.forEach(function (r, q) { if (q) top2 += gapB * 1.5; place(r, 0, top2); top2 += r.H; });
-      out.push('<path d="' + lines.join('') + '" fill="none" stroke="' + (bw ? ink : axis) + '" stroke-width="' + lw + '" stroke-linecap="square"/>');
+      out.push('<path d="' + lines.join('') + '" fill="none" stroke="' + (isBW ? ink : axis) + '" stroke-width="' + lw + '" stroke-linecap="square"/>');
       out.push(boxes.join('') + texts.join(''));
       out.push('</g>');
       return finish(null);
     }
 
     function finish(msg) {
+      if (isBW && !bwDiag && !msg) bwPatterns();
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" font-family="' + FONT.replace(/"/g, '&quot;') + '">' + (o.fontCss ? '<style>' + o.fontCss + '</style>' : '') + out.join('') + '</svg>';
       return { svg: svg, msg: msg, note: msg ? '' : note, tips: tips };
+    }
+    // black and white charts: the first series is solid black; the others get hatch patterns,
+    // lines get dashes, and dots become open circles, so every series stays apart in print
+    function bwPatterns() {
+      var u = 7 * k, lw2 = f1(1.5 * k), defs = '<defs>';
+      var lines = function (id, rot, gap) { return '<pattern id="' + id + '" width="' + f1(gap) + '" height="' + f1(gap) + '" patternUnits="userSpaceOnUse" patternTransform="rotate(' + rot + ')"><rect width="' + f1(gap) + '" height="' + f1(gap) + '" fill="' + surf + '"/><path d="M' + f1(gap / 2) + ' 0V' + f1(gap) + '" stroke="' + ink + '" stroke-width="' + lw2 + '"/></pattern>'; };
+      var dots = function (id, gap, r) { return '<pattern id="' + id + '" width="' + f1(gap) + '" height="' + f1(gap) + '" patternUnits="userSpaceOnUse"><rect width="' + f1(gap) + '" height="' + f1(gap) + '" fill="' + surf + '"/><circle cx="' + f1(gap / 2) + '" cy="' + f1(gap / 2) + '" r="' + f1(r) + '" fill="' + ink + '"/></pattern>'; };
+      defs += lines('bwp1', 45, u) + dots('bwp2', u, 1.5 * k)
+        + '<pattern id="bwp3" width="' + f1(u) + '" height="' + f1(u) + '" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="' + f1(u) + '" height="' + f1(u) + '" fill="' + surf + '"/><path d="M' + f1(u / 2) + ' 0V' + f1(u) + 'M0 ' + f1(u / 2) + 'H' + f1(u) + '" stroke="' + ink + '" stroke-width="' + f1(1.1 * k) + '"/></pattern>'
+        + lines('bwp4', 90, u) + lines('bwp5', -45, u) + lines('bwp6', 0, u) + dots('bwp7', u * 0.62, 1 * k) + '</defs>';
+      var dash = ['', f1(9 * k) + ' ' + f1(5 * k), f1(2 * k) + ' ' + f1(4 * k), f1(12 * k) + ' ' + f1(4 * k) + ' ' + f1(2 * k) + ' ' + f1(4 * k), f1(16 * k) + ' ' + f1(6 * k), f1(5 * k) + ' ' + f1(3 * k), f1(1 * k) + ' ' + f1(6 * k), f1(20 * k) + ' ' + f1(4 * k)];
+      var html = out.join('');
+      // lines in a pattern color: plain black with a dash style instead
+      html = html.replace(/stroke="url\(#bwp(\d)\)"/g, function (_, n) { return 'stroke="' + ink + '" stroke-dasharray="' + dash[+n] + '"'; });
+      // dots: open circles with a black ring
+      html = html.replace(/<circle\b[^>]*fill="url\(#bwp\d\)"[^>]*>/g, function (tag) {
+        return tag.replace(/\s(stroke|stroke-width)="[^"]*"/g, '').replace(/fill="url\(#bwp\d\)"/, 'fill="' + surf + '" stroke="' + ink + '" stroke-width="' + lw2 + '"');
+      });
+      // patterned shapes get a thin black edge so they read on any background
+      html = html.replace(/<(path|rect)\b([^>]*)fill="url\(#bwp(\d)\)"([^>]*)>/g, function (tag, el, a, n, b2) {
+        return /\sstroke=/.test(a + b2) ? tag : '<' + el + a + 'fill="url(#bwp' + n + ')" stroke="' + ink + '" stroke-width="' + f1(1 * k) + '"' + b2 + '>';
+      });
+      out = [defs + html];
     }
     function lastIdx(a) { for (var q = a.length - 1; q >= 0; q--) if (a[q] != null) return q; return -1; }
     function lastNonZero(Ss, t) { for (var q = Ss.length - 1; q >= 0; q--) if (Ss[q].vals[t]) return q; return -1; }
@@ -1412,6 +1449,7 @@ var CM = (function () {
       return 'M' + p(R, a1) + 'A' + f1(R) + ' ' + f1(R) + ' 0 ' + large + ' 1 ' + p(R, a2) + 'L' + p(r, a2) + 'A' + f1(r) + ' ' + f1(r) + ' 0 ' + large + ' 0 ' + p(r, a1) + 'z';
     }
     function textOn(hex) {
+      if (/^url/.test(hex)) return ink;
       var h = hex.replace('#', ''), rr = parseInt(h.substr(0, 2), 16) / 255, gg = parseInt(h.substr(2, 2), 16) / 255, bb = parseInt(h.substr(4, 2), 16) / 255;
       var lin = function (c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
       var L = 0.2126 * lin(rr) + 0.7152 * lin(gg) + 0.0722 * lin(bb);
@@ -1464,7 +1502,7 @@ var CM = (function () {
       ex: { t: 'Every class improved its reading speed', s: 'Words per minute, start and end of term', d: 'Class,Start,End\nLevel 1,82,104\nLevel 2,95,121\nLevel 3,110,128\nLevel 4,124,139\nLevel 5,131,152', sort: false } },
     scatter: { tip: 'Shows whether two numbers move together. One dot per case. Add a third number column to size the dots. Numbers on the chart become names.', data: 'Cases in rows: name, x number, y number, and an optional size.',
       ex: { t: 'More reading, larger vocabulary', s: 'Each dot is one student', d: 'Student,Hours of reading per week,Vocabulary score\nA,1,42\nB,2,48\nC,2.5,55\nD,3,51\nE,4,63\nF,4.5,60\nG,5,70\nH,6,72\nI,7,79\nJ,8,83\nK,3.5,58\nL,6.5,68' } },
-    cycle: { tip: 'Shows steps that repeat in a loop, such as the teaching-learning cycle. The first step sits at the top, and the arrows run clockwise. Best with three to eight short steps. Turn off “Show step numbers” in Style to hide the numbers.', data: 'One step per row, in order, starting with the step at the top. No numbers needed.',
+    cycle: { tip: 'Shows steps that repeat in a loop, such as the teaching-learning cycle. The first step sits at the top, and the arrows run clockwise; you can turn them the other way, or both ways, in Style. Best with three to eight short steps. Turn off “Show step numbers” in Style to hide the numbers.', data: 'One step per row, in order, starting with the step at the top. No numbers needed.',
       ex: { t: 'The teaching-learning cycle', s: 'Five stages, clockwise from the top', src: 'Source: adapted from the teaching-learning cycle in genre-based pedagogy', d: 'Developing the context\nModeling and deconstructing\nJoint construction\nIndependent construction\nLinking to other texts', pal: 'blues' } },
     venn: { tip: 'Shows what two or three groups share and what sets each one apart. Best with a few short items in each part. With three circles, the Square or 4:3 size gives the items more room.', data: 'One column per circle, with its name in the first row and its items below. Anything you type in more than one column goes in the overlap.',
       ex: { t: 'What listening and reading share', s: 'Anything in both lists goes in the middle', d: 'Listening,Reading\nSounds,Print\nReal time,Own pace\nInput,Input\nVocabulary,Vocabulary', pal: 'bright' } },
@@ -1496,7 +1534,7 @@ var CM = (function () {
   var GOALS = { time: [], share: [], amount: [], relation: [], process: [] };
   Object.keys(CM.TYPES).forEach(function (t) { GOALS[CM.TYPES[t].goal].push(t); });
 
-  var st = { goal: 'time', type: 'line', size: 'wide', bg: 'white', pal: 'bright', basePal: 'bright', colorMap: {}, example: true, palAuto: true };
+  var st = { goal: 'time', type: 'line', size: 'wide', arrows: 'cw', bg: 'white', pal: 'bright', basePal: 'bright', colorMap: {}, example: true, palAuto: true };
   var lastSvg = '', lastTips = [];
 
   /* ---------- tabs ---------- */
@@ -1504,6 +1542,8 @@ var CM = (function () {
     b.addEventListener('click', function () {
       document.querySelectorAll('.cm-tabs button').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
       document.querySelectorAll('.cm-pane').forEach(function (p) { p.hidden = p.dataset.pane !== b.dataset.tab; });
+      // back on the chart picker with an empty table: show the example again so the preview is never blank
+      if (b.dataset.tab === 'chart' && gridEmpty()) loadExample();
     });
   });
 
@@ -1522,12 +1562,12 @@ var CM = (function () {
     if (CM.TYPES[st.type].goal !== st.goal) setType(GOALS[st.goal][0]); else drawTypes();
   });
   $('cm-types').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setType(b.dataset.type); });
+  function gridEmpty() { return !grid.some(function (r) { return r.some(function (c) { return String(c == null ? '' : c).trim(); }); }); }
   function setType(t) {
     if (t === 'tree' && st.type !== 'tree') st.dashText = null;
     st.type = t; st.goal = CM.TYPES[t].goal;
-    if (st.pal === 'bw' && st.goal !== 'process') { st.pal = st.basePal = 'bright'; st.colorMap = {}; swSig = ''; }
     drawGoals(); drawTypes(); drawSheet(); drawPals();
-    if (st.example) loadExample(); else render();
+    if (st.example || gridEmpty()) loadExample(); else render();
   }
 
   /* ---------- data: a small editable table ---------- */
@@ -1558,6 +1598,7 @@ var CM = (function () {
     // style options that do nothing for diagrams are hidden
     ['cm-legend', 'cm-grid', 'cm-div', 'cm-zero', 'cm-sort'].forEach(function (id) { $(id).closest('label').hidden = noNum; });
     $('cm-values').closest('label').hidden = vn || tr;
+    $('cm-arrows-wrap').hidden = !cyc;
     $('cm-values').nextElementSibling.textContent = cyc ? 'Show step numbers' : 'Show numbers';
     $('cm-sheetnote').textContent = tr ? 'Type one item per line, with the main idea on the first line. Put a dash (-) in front of an item to place it under the main idea, two dashes (--) to go one level further, and so on. Tab and Shift+Tab add or remove a dash. You can also paste a bulleted list from Word or Google Docs.' : 'Click a cell to type. To bring in a table from Excel or Google Sheets, copy it and paste it into any cell.';
     $('cm-dash').hidden = !tr; $('cm-sheetwrap').hidden = tr; $('cm-addrow').hidden = tr;
@@ -1775,8 +1816,7 @@ var CM = (function () {
 
   /* ---------- style ---------- */
   function drawPals() {
-    var diag = CM.TYPES[st.type] && CM.TYPES[st.type].goal === 'process';
-    $('cm-pals').innerHTML = Object.keys(CM.PALS).filter(function (p) { return !CM.PALS[p].bw || diag; }).map(function (p) {
+    $('cm-pals').innerHTML = Object.keys(CM.PALS).map(function (p) {
       if (CM.PALS[p].bw) return '<button type="button" class="cm-opt" data-pal="' + p + '" aria-pressed="' + (p === st.pal) + '"><i class="bw">' + [0, 1, 2, 3].map(function () { return '<span></span>'; }).join('') + '</i><small>' + CM.PALS[p].name + '</small></button>';
       var cs = CM.colorsFor(p, false, CM.PALS[p].rest ? 4 : Math.min(5, CM.PALS[p].light.length));
       return '<button type="button" class="cm-opt" data-pal="' + p + '" aria-pressed="' + (p === st.pal) + '"><i>' + cs.map(function (c) { return '<span style="background:' + c + '"></span>'; }).join('') + '</i><small>' + CM.PALS[p].name + '</small></button>';
@@ -1832,7 +1872,7 @@ var CM = (function () {
     el.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.v; if (key === 'size') st.exSize = false; sync(); render(); });
     sync();
   }
-  seg('cm-bg', 'bg'); seg('cm-size', 'size');
+  seg('cm-bg', 'bg'); seg('cm-size', 'size'); seg('cm-arrows', 'arrows');
   $('cm-scale').addEventListener('input', function () { $('cm-scale-out').textContent = this.value + '%'; schedule(); });
   ['cm-values', 'cm-legend', 'cm-grid', 'cm-div', 'cm-zero', 'cm-sort'].forEach(function (id) { $(id).addEventListener('change', render); });
 
@@ -1847,7 +1887,7 @@ var CM = (function () {
     if (st.type === 'cycle') D = { labels: grid.map(function (r) { return r[0]; }), series: [], skipped: [], extra: grid.some(function (r) { return r.slice(1).some(function (c) { return String(c).trim(); }); }) };
     var FM = { plain: ['', ''], pct: ['', '%'], dollar: ['$', ''], custom: [$('cm-prefix').value, $('cm-suffix').value] }[st.fmt || 'plain'];
     var o = { type: st.type, data: D.error ? null : D, W: sz[0], H: sz[1], title: $('cm-title').value.trim(), sub: $('cm-sub').value.trim(), source: $('cm-source').value.trim(),
-      prefix: FM[0], suffix: FM[1], pal: st.pal, basePal: st.basePal, colorMap: st.colorMap, div: $('cm-div').checked, bg: st.bg, scale: +$('cm-scale').value / 100,
+      prefix: FM[0], suffix: FM[1], pal: st.pal, basePal: st.basePal, colorMap: st.colorMap, div: $('cm-div').checked, bg: st.bg, arrows: st.arrows, scale: +$('cm-scale').value / 100,
       values: $('cm-values').checked, legend: $('cm-legend').checked, grid: $('cm-grid').checked, zero: $('cm-zero').checked, sort: $('cm-sort').checked };
     for (var k in extra) o[k] = extra[k];
     return { o: o, D: D };
