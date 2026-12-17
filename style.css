@@ -764,3 +764,36 @@ html[data-theme="dark"] .panel { border-right: 1px solid #262624; }
 h1, h2, h3, h4 { overflow-wrap: break-word; }
 .gl-top h3 { overflow-wrap: anywhere; }
 @media (max-width: 520px) { .gl-top h3 { font-size: 1.75rem !important; } }
+
+/* ===== Type scale (Dec 2026): six sizes, hierarchy by weight =====
+   56 page titles · 34 name in panel · 24 section headings + intro text
+   17 titles (bold), menu, body · 14.5 details, buttons, footer · 12.5 labels */
+:root { --ts-display: 56px; --ts-name: 34px; --ts-head: 24px; --ts-body: 17px; --ts-small: 14.5px; --ts-label: 12.5px; }
+@media (max-width: 760px) { :root { --ts-display: 38px; --ts-head: 20px; } }
+
+/* site chrome: every page */
+.panel .logo { font-size: var(--ts-name) !important; }
+.panel-nav li a { font-size: var(--ts-body) !important; }
+.panel-cta, .btn { font-size: var(--ts-small) !important; }
+footer, footer a, footer .copy { font-size: var(--ts-small) !important; }
+footer .credit { font-size: var(--ts-label) !important; }
+@media (max-width: 1000px) { .panel .logo { font-size: var(--ts-head) !important; } }
+
+/* page heading: every page */
+.page-hero h1, .hero h1, .page-hero h1 em, .hero h1 em { font-size: var(--ts-display) !important; }
+.page-hero p.lead, .hero p.lead { font-size: var(--ts-head) !important; line-height: 1.45 !important; }
+.eyebrow, .sec-label { font-size: var(--ts-label) !important; }
+
+/* content pages (body.ts): the whole scale */
+body.ts main h2, body.ts main h2 span { font-size: var(--ts-head) !important; }
+body.ts main h3, body.ts main h3 span, body.ts .explore-card .k, body.ts .award-name, body.ts .deg, body.ts .rt-name, body.ts .rt-small {
+  font-size: var(--ts-body) !important; font-weight: 700 !important; letter-spacing: 0 !important; line-height: 1.35 !important; }
+body.ts main p, body.ts main li, body.ts main dd, body.ts main td, body.ts main th { font-size: var(--ts-body) !important; }
+body.ts .meta, body.ts .meta span, body.ts .where, body.ts .inst, body.ts .award-by, body.ts .explore-card .t, body.ts .rt-desc, body.ts .rt-go, body.ts .cc-go,
+body.ts .tag, body.ts .who, body.ts .coauth .w, body.ts .ta-card p, body.ts .updated, body.ts .role .when, body.ts main p.meta, body.ts main p.where,
+body.ts main .ta-card p, body.ts main li .muted, body.ts main .muted, body.ts .stop .inst { font-size: var(--ts-small) !important; }
+body.ts .course h4, body.ts main h4, body.ts .stop-place, body.ts .code, body.ts .ta-card .code, body.ts .stop-num, body.ts .cc-label { font-size: var(--ts-label) !important; }
+.menu-btn { font-size: var(--ts-small) !important; }
+body.ts .toc a, body.ts .legal-links a, body.ts .legal-nav a, body.ts .lt-row > span, body.ts .lt-row code { font-size: var(--ts-small) !important; }
+body.ts .toc-h, body.ts .lt-row.lt-head > span, body.ts .cs-status { font-size: var(--ts-label) !important; }
+body.ts .rtool .rt-name, body.ts .rtool .rt-small { font-size: var(--ts-head) !important; font-weight: 600 !important; line-height: 1.2 !important; letter-spacing: -.01em !important; }
