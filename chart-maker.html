@@ -23,7 +23,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Serif:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=29">
 <link rel="icon" href="favicon.ico?v=10" sizes="48x48">
 <link rel="icon" href="favicon.svg?v=10" type="image/svg+xml">
@@ -495,7 +495,7 @@
 <script>
 /* Chart Maker engine: parses a pasted table and draws a chart as SVG. */
 var CM = (function () {
-  var FONT = "'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif";
+  var FONT = "'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif";
 
   /* ---------- parsing ---------- */
   function splitLine(line, d) {
@@ -2079,7 +2079,7 @@ var CM = (function () {
   var fontCss = null;
   function getFontCss() {
     if (fontCss !== null) return Promise.resolve(fontCss);
-    return fetch('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap').then(function (r) { return r.text(); }).then(function (css) {
+    return fetch('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&display=swap').then(function (r) { return r.text(); }).then(function (css) {
       var blocks = css.split('@font-face').slice(1).filter(function (b) { return /U\+0000-00FF/.test(b); });
       return Promise.all(blocks.map(function (b) {
         var url = (b.match(/url\(([^)]+)\)/) || [])[1]; if (!url) return '';

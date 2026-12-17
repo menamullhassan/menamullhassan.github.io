@@ -23,7 +23,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Serif:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=29">
 <link rel="icon" href="favicon.ico?v=10" sizes="48x48">
 <link rel="icon" href="favicon.svg?v=10" type="image/svg+xml">
@@ -609,7 +609,7 @@
       stroke: function (d, col, sw) { c.strokeStyle = grad(col); c.lineWidth = sw; c.lineCap = 'round'; c.stroke(new Path2D(d)); },
       text: function (t, x, y, size, weight, align, col, a, maxW) {
         c.save(); c.globalAlpha = a == null ? 1 : a; c.fillStyle = col; c.textAlign = align === 'end' ? 'right' : 'left';
-        c.font = weight + ' ' + size + 'px "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif';
+        c.font = weight + ' ' + size + 'px "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif';
         var s = t; if (maxW) { while (s.length > 1 && c.measureText(s).width > maxW) s = s.slice(0, -2) + '…'; }
         c.fillText(s, x, y); c.restore();
       },
@@ -684,7 +684,7 @@
       },
       stroke: function (d, c, sw) { out.push('<path d="' + d + '" fill="none" stroke="' + (c === S.wave ? (waveFill || (waveFill = col(c))) : col(c)) + '" stroke-width="' + sw.toFixed(2) + '" stroke-linecap="round"/>'); },
       text: function (t, x, y, size, weight, align, c, a) {
-        out.push('<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-family="IBM Plex Sans, Helvetica Neue, Arial, sans-serif" font-size="' + size + '" font-weight="' + weight + '"' + (align === 'end' ? ' text-anchor="end"' : '') + ' fill="' + c + '"' + (a != null && a < 1 ? ' fill-opacity="' + a + '"' : '') + '>' + esc(t) + '</text>');
+        out.push('<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-family="Hanken Grotesk, Helvetica Neue, Arial, sans-serif" font-size="' + size + '" font-weight="' + weight + '"' + (align === 'end' ? ' text-anchor="end"' : '') + ' fill="' + c + '"' + (a != null && a < 1 ? ' fill-opacity="' + a + '"' : '') + '>' + esc(t) + '</text>');
       },
       clipStart: function () {}, clipEnd: function () {}
     };
