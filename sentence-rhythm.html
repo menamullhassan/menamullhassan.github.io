@@ -23,7 +23,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Serif:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=29">
 <link rel="icon" href="favicon.ico?v=10" sizes="48x48">
 <link rel="icon" href="favicon.svg?v=10" type="image/svg+xml">
@@ -652,7 +652,7 @@ var SR = (function () {
     var H = top + rows * (rowH + gap) + data.length * 40 + 70;
     var c = document.createElement('canvas'), k = 2; c.width = W * k; c.height = H * k;
     var x = c.getContext('2d'); x.scale(k, k);
-    var font = '"Hanken Grotesk", "Helvetica Neue", Arial, sans-serif';
+    var font = '"IBM Plex Sans", "Helvetica Neue", Arial, sans-serif';
     x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
     x.fillStyle = '#15161b'; x.font = '700 30px ' + font; x.fillText('Sentence rhythm', padX, 64);
     x.fillStyle = '#5c5f68'; x.font = '500 16px ' + font;

@@ -1,7 +1,7 @@
 /* =====================================================================
    enamhassan.com — "Panel" design system
    Matte-black side panel · white page · saffron used sparingly
-   Fonts: Familjen Grotesk (display) + Hanken Grotesk (text)
+   Fonts: IBM Plex Serif (display) + IBM Plex Sans (text)
    ===================================================================== */
 
 :root {
@@ -47,8 +47,8 @@
   --neu-in: inset 0 0 0 1px var(--line);
   --dot: transparent;
 
-  --serif: "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif;   /* display role */
-  --sans: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;      /* text role */
+  --serif: "IBM Plex Serif", Georgia, "Times New Roman", serif;   /* display role */
+  --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;      /* text role */
 
   --fs-display: clamp(40px, 4.6vw, 66px);
   --fs-h2: clamp(26px, 2.6vw, 34px);
